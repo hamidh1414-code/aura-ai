@@ -1,61 +1,93 @@
-<!doctype html>
-<html lang="fa" dir="rtl">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#064e3b">
-  <title>AURA AI — Think Beyond. Create the Future.</title>
-  <style>
-    :root{--green:#064e3b;--green2:#047857;--gold:#d6b45a;--ink:#17231f;--muted:#64736c;--paper:#f5f8f5}
-    *{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--paper);color:var(--ink);min-height:100vh}
-    header{background:linear-gradient(135deg,#022c22,var(--green2));color:white;padding:22px max(20px,calc((100% - 980px)/2));display:flex;align-items:center;justify-content:space-between;gap:14px}
-    .brand{font-size:25px;font-weight:800;letter-spacing:1px}.brand span{color:var(--gold)}
-    button,select{font:inherit;border:1px solid #d6e0d9;border-radius:12px;padding:10px 14px;background:white;color:var(--green);cursor:pointer}
-    main{max-width:850px;margin:55px auto;padding:0 18px;text-align:center}
-    .orb{width:76px;height:76px;border:2px solid var(--gold);border-radius:24px;margin:0 auto 18px;display:grid;place-items:center;color:var(--gold);font-size:34px;background:var(--green);box-shadow:0 12px 30px #064e3b22}
-    h1{font-size:clamp(30px,6vw,48px);margin:8px 0;color:var(--green)}.tag{color:var(--muted);font-size:16px;line-height:2}
-    .panel{margin:34px auto 0;background:white;border:1px solid #e0e9e2;border-radius:22px;padding:18px;box-shadow:0 15px 40px #173b2a0d;text-align:right}
-    textarea{width:100%;min-height:115px;resize:vertical;border:0;outline:0;font:16px/1.9 Tahoma,Arial;padding:8px;color:var(--ink);background:transparent}
-    .actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #edf1ed;padding-top:14px}
-    .send{background:var(--green);color:white;border:0;padding:12px 24px;font-weight:bold}.send:hover{background:var(--green2)}
-    #reply{display:none;margin-top:18px;padding:15px;border-radius:14px;background:#eff7f1;color:#24513d;line-height:1.9}
-    footer{margin:50px 0 20px;color:#8a9890;font-size:12px}
-  </style>
-</head>
-<body>
-  <header><div class="brand">AURA <span>AI</span></div><select id="lang" aria-label="Language"><option value="fa">فارسی</option><option value="en">English</option></select></header>
-  <main>
-    <div class="orb">✦</div>
-    <h1 id="heading">به آینده هوشمند خوش آمدید</h1>
-    <p class="tag" id="tagline">فراتر فکر کن. آینده را بساز.<br>دستیار هوشمند چندزبانه شما.</p>
-    <section class="panel">
-      <textarea id="prompt" placeholder="پیام خود را اینجا بنویسید..."></textarea>
-      <div class="actions"><span id="hint" class="tag" style="font-size:12px">نسخه نمایشی اولیه — موتور هوش مصنوعی هنوز متصل نشده است.</span><button class="send" id="send">ارسال پیام</button></div>
-      <div id="reply" role="status"></div>
-    </section>
-    <footer>© 2026 AURA AI · Think Beyond. Create the Future.</footer>
-  </main>
-<script>
-const lang=document.getElementById('lang');
-const promptBox=document.getElementById('prompt');
-const reply=document.getElementById('reply');
-function setLanguage(){
-  const en=lang.value==='en';
-  document.documentElement.lang=en?'en':'fa';
-  document.documentElement.dir=en?'ltr':'rtl';
-  document.getElementById('heading').textContent=en?'Welcome to the intelligent future':'به آینده هوشمند خوش آمدید';
-  document.getElementById('tagline').innerHTML=en?'Think beyond. Create the future.<br>Your multilingual AI assistant.':'فراتر فکر کن. آینده را بساز.<br>دستیار هوشمند چندزبانه شما.';
-  promptBox.placeholder=en?'Type your message here...':'پیام خود را اینجا بنویسید...';
-  document.getElementById('hint').textContent=en?'Early demo — the AI engine is not connected yet.':'نسخه نمایشی اولیه — موتور هوش مصنوعی هنوز متصل نشده است.';
-  document.getElementById('send').textContent=en?'Send message':'ارسال پیام';
-}
-lang.addEventListener('change',setLanguage);
-document.getElementById('send').addEventListener('click',()=>{
-  const en=lang.value==='en', message=promptBox.value.trim();
-  if(!message){reply.style.display='block';reply.textContent=en?'Please type a message first.':'لطفاً ابتدا پیام خود را بنویسید.';return;}
-  reply.style.display='block';
-  reply.textContent=en?'Your message has been entered in the demo. The AI engine will be connected in the next development step.':'پیام شما در نسخه نمایشی ثبت شد. در مرحله بعد، موتور هوش مصنوعی را به AURA متصل می‌کنیم.';
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  const json = (data: unknown, status = 200) =>
+    new Response(JSON.stringify(data), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
+  if (req.method !== "POST") {
+    return json({ error: "Only POST requests are supported." }, 405);
+  }
+
+  try {
+    const apiKey = Deno.env.get("OPENAI_API_KEY");
+    if (!apiKey) {
+      return json({ error: "OPENAI_API_KEY is not configured." }, 500);
+    }
+
+    const body = await req.json();
+    const message = typeof body.message === "string" ? body.message.trim() : "";
+
+    if (!message) {
+      return json({ error: "Please enter a message." }, 400);
+    }
+
+    const history = Array.isArray(body.history)
+      ? body.history.slice(-12).filter(
+          (item: any) =>
+            ["user", "assistant"].includes(item?.role) &&
+            typeof item?.content === "string"
+        )
+      : [];
+
+    const input = [
+      ...history.map((item: any) => ({
+        role: item.role,
+        content: item.content,
+      })),
+      { role: "user", content: message },
+    ];
+
+    const aiResponse = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "gpt-6-luna",
+        instructions:
+          "You are AURA AI, a helpful, intelligent, multilingual assistant. Reply in the user's language. Be accurate, clear, respectful, and honest.",
+        input,
+        max_output_tokens: 1200,
+      }),
+    });
+
+    const result = await aiResponse.json();
+
+    if (!aiResponse.ok) {
+      return json({
+        error: result.error?.message || "AI service request failed.",
+      }, aiResponse.status);
+    }
+
+    const reply =
+      result.output_text ||
+      result.output?.flatMap((item: any) => item.content || [])
+        .filter((part: any) => part.type === "output_text")
+        .map((part: any) => part.text)
+        .join("\n") ||
+      "";
+
+    if (!reply) {
+      return json({ error: "The AI returned an empty response." }, 502);
+    }
+
+    return json({ reply });
+  } catch (error) {
+    return json({
+      error: error instanceof Error ? error.message : "Unexpected server error.",
+    }, 500);
+  }
 });
-</script>
-</body>
-</html>
