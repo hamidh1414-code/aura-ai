@@ -1,106 +1,129 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="utf-8">
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#064e3b">
-<title>AURA AI — Think Beyond. Create the Future.</title>
+<title>AURA AI</title>
 <style>
-:root{--green:#064e3b;--green2:#047857;--gold:#d6b45a;--ink:#17231f;--muted:#64736c;--paper:#f5f8f5}
-*{box-sizing:border-box}
-body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--paper);color:var(--ink);min-height:100vh}
-header{background:linear-gradient(135deg,#022c22,var(--green2));color:white;padding:22px max(20px,calc((100% - 980px)/2));display:flex;align-items:center;justify-content:space-between;gap:14px}
-.brand{font-size:25px;font-weight:800;letter-spacing:1px}
-.brand span{color:var(--gold)}
-button,select{font:inherit;border:1px solid #d6e0d9;border-radius:12px;padding:10px 14px;background:white;color:var(--green);cursor:pointer}
-main{max-width:850px;margin:55px auto;padding:0 18px;text-align:center}
-.orb{width:76px;height:76px;border:2px solid var(--gold);border-radius:24px;margin:0 auto 18px;display:grid;place-items:center;color:var(--gold);font-size:34px;background:var(--green);box-shadow:0 12px 30px #064e3b22}
-h1{font-size:clamp(30px,6vw,48px);margin:8px 0;color:var(--green)}
-.tag{color:var(--muted);font-size:16px;line-height:2}
-.panel{margin:34px auto 0;background:white;border:1px solid #e0e9e2;border-radius:22px;padding:18px;box-shadow:0 15px 40px #173b2a0d;text-align:right}
-textarea{width:100%;min-height:115px;resize:vertical;border:0;outline:0;font:16px/1.9 Tahoma,Arial;padding:8px;color:var(--ink);background:transparent}
-.actions{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #edf1ed;padding-top:14px}
-.send{background:var(--green);color:white;border:0;padding:12px 24px;font-weight:bold}
-.send:disabled{opacity:.6;cursor:wait}
-#reply{display:none;margin-top:18px;padding:15px;border-radius:14px;background:#eff7f1;color:#24513d;line-height:2;white-space:pre-wrap;text-align:right}
-footer{margin:50px 0 20px;color:#8a9890;font-size:12px}
+body{margin:0;font-family:Tahoma;background:#f3f7f4;color:#18352a}
+header{background:#064e3b;color:white;text-align:center;padding:22px;font-size:26px}
+main{max-width:650px;margin:25px auto;padding:15px}
+.panel{background:white;padding:20px;border-radius:16px;margin-bottom:18px}
+input,textarea,button{box-sizing:border-box;width:100%;padding:14px;margin:7px 0;border:1px solid #ccd8d0;border-radius:9px;font:16px Tahoma}
+button{background:#08734e;color:white;border:0;font-weight:bold}
+#status,#reply{white-space:pre-wrap;line-height:2}
 </style>
 </head>
 <body>
-<header>
-<div class="brand">AURA <span>AI</span></div>
-<select id="lang" aria-label="Language">
-<option value="fa">فارسی</option>
-<option value="en">English</option>
-</select>
-</header>
+<header>AURA AI ✦</header>
 <main>
-<div class="orb">✦</div>
-<h1 id="heading">به آینده هوشمند خوش آمدید</h1>
-<p class="tag" id="tagline">فراتر فکر کن. آینده را بساز.<br>دستیار هوشمند چندزبانه شما.</p>
-<section class="panel">
-<textarea id="prompt" placeholder="پیام خود را اینجا بنویسید..."></textarea>
-<div class="actions">
-<span id="hint" class="tag" style="font-size:12px">AURA AI آماده پاسخگویی است.</span>
-<button class="send" id="send">ارسال پیام</button>
-</div>
-<div id="reply" role="status"></div>
+<section class="panel" id="authPanel">
+<h3>ورود یا ثبت‌نام</h3>
+<input id="email" type="email" placeholder="ایمیل">
+<input id="password" type="password" placeholder="رمز عبور، حداقل ۶ کاراکتر">
+<button id="signup">ثبت‌نام</button>
+<button id="login">ورود</button>
+<div id="status"></div>
 </section>
-<footer>© 2026 AURA AI · Think Beyond. Create the Future.</footer>
+
+<section class="panel" id="chatPanel" hidden>
+<p id="welcome">به AURA خوش آمدید</p>
+<button id="logout">خروج</button>
+<textarea id="prompt" rows="4" placeholder="پیام خود را بنویسید"></textarea>
+<button id="send">ارسال پیام</button>
+<div id="reply"></div>
+</section>
 </main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const SUPABASE_URL = "https://twthxdbjuirhmrzabavn.supabase.co";
-const FUNCTION_NAME = "hello-world";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR3dGh4ZGJqdWlyaG1yemFiYXZuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyODk3OTksImV4cCI6MjExMTg2NTc5OX0.OSj3ocdTwK6k6TDEcmwadhBvnXTwJ0SL7h9kxlnC4Iw";
-const lang=document.getElementById("lang");
-const promptBox=document.getElementById("prompt");
-const reply=document.getElementById("reply");
-const send=document.getElementById("send");
-const hint=document.getElementById("hint");
+const SUPABASE_URL="https://twthxdbjuirhmrzabavn.supabase.co";
+const SUPABASE_ANON_KEY="کلید anon واقعی پروژه را اینجا قرار بده";
+const FUNCTION_NAME="hello-world";
+
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=id=>document.getElementById(id);
 let history=[];
-function setLanguage(){
-const en=lang.value==="en";
-document.documentElement.lang=en?"en":"fa";
-document.documentElement.dir=en?"ltr":"rtl";
-document.getElementById("heading").textContent=en?"Welcome to the intelligent future":"به آینده هوشمند خوش آمدید";
-document.getElementById("tagline").innerHTML=en?"Think beyond. Create the future.<br>Your multilingual AI assistant.":"فراتر فکر کن. آینده را بساز.<br>دستیار هوشمند چندزبانه شما.";
-promptBox.placeholder=en?"Type your message here...":"پیام خود را اینجا بنویسید...";
-send.textContent=en?"Send message":"ارسال پیام";
-hint.textContent=en?"AURA AI is ready.":"AURA AI آماده پاسخگویی است.";
+
+function showSession(session){
+$("authPanel").hidden=!!session;
+$("chatPanel").hidden=!session;
 }
-lang.addEventListener("change",setLanguage);
-async function sendMessage(){
-const en=lang.value==="en";
-const message=promptBox.value.trim();
-if(!message){reply.style.display="block";reply.textContent=en?"Please type a message first.":"لطفاً ابتدا پیام خود را بنویسید.";return;}
-send.disabled=true;
-reply.style.display="block";
-reply.textContent=en?"AURA is thinking...":"AURA در حال فکر کردن است...";
-hint.textContent=en?"Connecting to AI...":"در حال اتصال به هوش مصنوعی...";
+
+async function checkSession(){
+const {data}=await db.auth.getSession();
+showSession(data.session);
+}
+
+$("signup").onclick=async()=>{
+$("status").textContent="در حال ثبت‌نام...";
+const {data,error}=await db.auth.signUp({
+email:$("email").value.trim(),
+password:$("password").value,
+options:{emailRedirectTo:location.origin+location.pathname}
+});
+$("status").textContent=error?error.message:
+(data.session?"ثبت‌نام موفق بود.":"ایمیل خود را برای تأیید بررسی کنید.");
+showSession(data.session);
+};
+
+$("login").onclick=async()=>{
+$("status").textContent="در حال ورود...";
+const {data,error}=await db.auth.signInWithPassword({
+email:$("email").value.trim(),
+password:$("password").value
+});
+$("status").textContent=error?error.message:"ورود موفق بود.";
+showSession(data.session);
+};
+
+$("logout").onclick=async()=>{
+await db.auth.signOut();
+history=[];
+showSession(null);
+$("status").textContent="خارج شدید.";
+};
+
+db.auth.onAuthStateChange((_event,session)=>showSession(session));
+
+$("send").onclick=async()=>{
+const message=$("prompt").value.trim();
+if(!message)return;
+$("send").disabled=true;
+$("reply").textContent="AURA در حال پاسخ‌گویی است...";
 try{
-const response=await fetch(`${SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,{
+const {data:{session}}=await db.auth.getSession();
+if(!session)throw new Error("ابتدا وارد شوید.");
+const response=await fetch(
+`${SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,
+{
 method:"POST",
-headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,"Authorization":`Bearer ${SUPABASE_ANON_KEY}`},
-body:JSON.stringify({message:message,history:history})
+headers:{
+"Content-Type":"application/json",
+"apikey":SUPABASE_ANON_KEY,
+"Authorization":"Bearer "+session.access_token
+},
+body:JSON.stringify({message,history})
 });
 const data=await response.json();
-if(!response.ok)throw new Error(data.error||`Server error: ${response.status}`);
-if(!data.reply)throw new Error(en?"No reply received.":"پاسخی از سرور دریافت نشد.");
-reply.textContent=data.reply;
-history.push({role:"user",content:message},{role:"assistant",content:data.reply});
+if(!response.ok)throw new Error(data.error||"خطای سرور");
+if(!data.reply)throw new Error("پاسخی دریافت نشد.");
+$("reply").textContent=data.reply;
+history.push(
+{role:"user",content:message},
+{role:"assistant",content:data.reply}
+);
 history=history.slice(-12);
-promptBox.value="";
-hint.textContent=en?"Connected to AURA AI":"اتصال به AURA AI برقرار است.";
-}catch(error){
-reply.textContent=(en?"Connection error: ":"خطای اتصال: ")+error.message;
-hint.textContent=en?"Connection failed.":"اتصال برقرار نشد.";
-}finally{send.disabled=false;}
+$("prompt").value="";
+}catch(e){
+$("reply").textContent="خطا: "+e.message;
+}finally{
+$("send").disabled=false;
 }
-send.addEventListener("click",sendMessage);
-promptBox.addEventListener("keydown",event=>{
-if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();sendMessage();}
-});
+};
+
+checkSession();
 </script>
 </body>
 </html>
