@@ -1,49 +1,78 @@
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AURA AI</title>
+<meta name="theme-color" content="#064e3b">
+<title>AURA AI — Think Beyond. Create the Future.</title>
 <style>
-body{margin:0;font-family:Tahoma;background:#f3f7f4;color:#18352a}
-header{background:#064e3b;color:white;text-align:center;padding:22px;font-size:26px}
-main{max-width:650px;margin:25px auto;padding:15px}
-.panel{background:white;padding:20px;border-radius:16px;margin-bottom:18px}
-input,textarea,button{box-sizing:border-box;width:100%;padding:14px;margin:7px 0;border:1px solid #ccd8d0;border-radius:9px;font:16px Tahoma}
-button{background:#08734e;color:white;border:0;font-weight:bold}
+:root{--green:#064e3b;--green2:#047857;--gold:#d6b45a;--ink:#17231f;--muted:#64736c;--paper:#f5f8f5}
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--paper);color:var(--ink);min-height:100vh}
+header{background:linear-gradient(135deg,#022c22,var(--green2));color:white;padding:20px;display:flex;align-items:center;justify-content:space-between}
+.brand{font-size:25px;font-weight:bold}
+.brand span{color:var(--gold)}
+main{max-width:750px;margin:35px auto;padding:15px}
+.panel{background:white;border:1px solid #e0e9e2;border-radius:18px;padding:20px;margin-bottom:18px}
+h1,h2,h3{color:var(--green)}
+input,textarea,button,select{width:100%;padding:13px;margin:7px 0;border:1px solid #d6e0d9;border-radius:10px;font:16px Tahoma}
+button{background:var(--green);color:white;border:0;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.55}
+.secondary{background:#e8f1eb;color:var(--green)}
 #status,#reply{white-space:pre-wrap;line-height:2}
+#reply{background:#eff7f1;padding:15px;border-radius:12px;margin-top:15px;display:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1;min-width:120px}
+small{color:var(--muted);line-height:2}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header>AURA AI ✦</header>
+
+<header>
+<div class="brand">AURA <span>AI ✦</span></div>
+<select id="lang" style="width:auto">
+<option value="fa">فارسی</option>
+<option value="en">English</option>
+</select>
+</header>
+
 <main>
 <section class="panel" id="authPanel">
-<h3>ورود یا ثبت‌نام</h3>
-<input id="email" type="email" placeholder="ایمیل">
-<input id="password" type="password" placeholder="رمز عبور، حداقل ۶ کاراکتر">
+<h2 id="authTitle">ورود یا ثبت‌نام</h2>
+<input id="email" type="email" autocomplete="email" placeholder="ایمیل">
+<input id="password" type="password" autocomplete="current-password" placeholder="رمز عبور، حداقل ۶ کاراکتر">
+<div class="row">
 <button id="signup">ثبت‌نام</button>
-<button id="login">ورود</button>
+<button id="login" class="secondary">ورود</button>
+</div>
 <div id="status"></div>
 </section>
 
 <section class="panel" id="chatPanel" hidden>
-<p id="welcome">به AURA خوش آمدید</p>
-<button id="logout">خروج</button>
-<textarea id="prompt" rows="4" placeholder="پیام خود را بنویسید"></textarea>
+<p id="welcome">به AURA AI خوش آمدید.</p>
+<button id="logout" class="secondary">خروج از حساب</button>
+<hr>
+<textarea id="prompt" rows="5" placeholder="پیام خود را بنویسید..."></textarea>
 <button id="send">ارسال پیام</button>
 <div id="reply"></div>
 </section>
+
+<footer style="text-align:center;color:#8a9890;font-size:12px">
+© 2026 AURA AI · Think Beyond. Create the Future.
+</footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL="https://twthxdbjuirhmrzabavn.supabase.co";
-const SUPABASE_ANON_KEY="sb_publishable_mH1tIE8rtJINfH0SERHVBg_mIEyWB7_";
+const SUPABASE_KEY="sb_publishable_mH1tIE8rtJINfH0SERHVBg_mIEyWB7_";
 const FUNCTION_NAME="hello-world";
 
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=id=>document.getElementById(id);
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
 let history=[];
 
 function showSession(session){
@@ -52,75 +81,155 @@ $("chatPanel").hidden=!session;
 }
 
 async function checkSession(){
-const {data}=await db.auth.getSession();
+const {data,error}=await db.auth.getSession();
+if(error){
+$("status").textContent=error.message;
+return;
+}
 showSession(data.session);
 }
 
 $("signup").onclick=async()=>{
+const email=$("email").value.trim();
+const password=$("password").value;
+
+if(!email||password.length<6){
+$("status").textContent="ایمیل معتبر و رمز حداقل ۶ کاراکتری وارد کنید.";
+return;
+}
+
 $("status").textContent="در حال ثبت‌نام...";
+$("signup").disabled=true;
+
+try{
 const {data,error}=await db.auth.signUp({
-email:$("email").value.trim(),
-password:$("password").value,
-options:{emailRedirectTo:location.origin+location.pathname}
+email,
+password,
+options:{
+emailRedirectTo:location.origin+location.pathname
+}
 });
-$("status").textContent=error?error.message:
-(data.session?"ثبت‌نام موفق بود.":"ایمیل خود را برای تأیید بررسی کنید.");
+
+if(error)throw error;
+
+if(data.session){
 showSession(data.session);
+$("status").textContent="ثبت‌نام موفق بود.";
+}else{
+$("status").textContent="ثبت‌نام انجام شد. ایمیل خود را برای تأیید بررسی کنید.";
+}
+}catch(e){
+$("status").textContent="خطا: "+e.message;
+}finally{
+$("signup").disabled=false;
+}
 };
 
 $("login").onclick=async()=>{
+const email=$("email").value.trim();
+const password=$("password").value;
+
+if(!email||!password){
+$("status").textContent="ایمیل و رمز عبور را وارد کنید.";
+return;
+}
+
 $("status").textContent="در حال ورود...";
+$("login").disabled=true;
+
+try{
 const {data,error}=await db.auth.signInWithPassword({
-email:$("email").value.trim(),
-password:$("password").value
+email,
+password
 });
-$("status").textContent=error?error.message:"ورود موفق بود.";
+
+if(error)throw error;
 showSession(data.session);
+$("status").textContent="ورود موفق بود.";
+}catch(e){
+$("status").textContent="خطا: "+e.message;
+}finally{
+$("login").disabled=false;
+}
 };
 
 $("logout").onclick=async()=>{
-await db.auth.signOut();
+const {error}=await db.auth.signOut();
+if(error){
+$("status").textContent=error.message;
+return;
+}
 history=[];
 showSession(null);
-$("status").textContent="خارج شدید.";
+$("status").textContent="از حساب خارج شدید.";
 };
 
-db.auth.onAuthStateChange((_event,session)=>showSession(session));
+db.auth.onAuthStateChange((_event,session)=>{
+showSession(session);
+});
 
 $("send").onclick=async()=>{
 const message=$("prompt").value.trim();
 if(!message)return;
+
 $("send").disabled=true;
-$("reply").textContent="AURA در حال پاسخ‌گویی است...";
+$("reply").style.display="block";
+$("reply").textContent="AURA در حال فکر کردن است...";
+
 try{
-const {data:{session}}=await db.auth.getSession();
-if(!session)throw new Error("ابتدا وارد شوید.");
+const {data:{session},error:sessionError}=await db.auth.getSession();
+
+if(sessionError)throw sessionError;
+if(!session)throw new Error("ابتدا وارد حساب شوید.");
+
 const response=await fetch(
-`${SUPABASE_URL}/functions/v1/${FUNCTION_NAME}`,
+SUPABASE_URL+"/functions/v1/"+FUNCTION_NAME,
 {
 method:"POST",
 headers:{
 "Content-Type":"application/json",
-"apikey":SUPABASE_ANON_KEY,
+"apikey":SUPABASE_KEY,
 "Authorization":"Bearer "+session.access_token
 },
-body:JSON.stringify({message,history})
+body:JSON.stringify({
+message:message,
+history:history
+})
 });
+
 const data=await response.json();
-if(!response.ok)throw new Error(data.error||"خطای سرور");
-if(!data.reply)throw new Error("پاسخی دریافت نشد.");
+
+if(!response.ok)throw new Error(data.error||"خطای سرور: "+response.status);
+if(!data.reply)throw new Error("پاسخی از سرور دریافت نشد.");
+
 $("reply").textContent=data.reply;
+
 history.push(
 {role:"user",content:message},
 {role:"assistant",content:data.reply}
 );
 history=history.slice(-12);
 $("prompt").value="";
+
 }catch(e){
 $("reply").textContent="خطا: "+e.message;
 }finally{
 $("send").disabled=false;
 }
+};
+
+$("lang").onchange=()=>{
+const en=$("lang").value==="en";
+document.documentElement.lang=en?"en":"fa";
+document.documentElement.dir=en?"ltr":"rtl";
+$("authTitle").textContent=en?"Login or Sign up":"ورود یا ثبت‌نام";
+$("email").placeholder=en?"Email":"ایمیل";
+$("password").placeholder=en?"Password (at least 6 characters)":"رمز عبور، حداقل ۶ کاراکتر";
+$("signup").textContent=en?"Sign up":"ثبت‌نام";
+$("login").textContent=en?"Login":"ورود";
+$("prompt").placeholder=en?"Write your message...":"پیام خود را بنویسید...";
+$("send").textContent=en?"Send message":"ارسال پیام";
+$("logout").textContent=en?"Sign out":"خروج از حساب";
 };
 
 checkSession();
