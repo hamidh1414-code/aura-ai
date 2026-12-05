@@ -64,12 +64,11 @@ Deno.serve(async (req) => {
 
     const command = message.trim();
 
-    // Save a memory only when the user explicitly requests it.
-    if (command.startsWith("یادت بسپار:")) {
-      const note = command.slice("یادت بسپار:".length).trim();
+    const saveNote = async (note: string) => {
+      const cleanNote = note.trim().slice(0, 2000);
 
-      if (!note) {
-        return send({ reply: "لطفاً بعد از «یادت بسپار:» مطلب موردنظر را بنویس." });
+      if (!cleanNote) {
+        return send({ reply: "مطلبی برای ذخیره مشخص نشده است." });
       }
 
       const { data: oldData, error: readError } = await supabase
@@ -82,9 +81,9 @@ Deno.serve(async (req) => {
       if (readError) throw readError;
 
       const oldNotes = oldData?.memory_value || "";
-      const newNotes = oldNotes.includes(note)
+      const newNotes = oldNotes.includes(cleanNote)
         ? oldNotes
-        : [oldNotes, note].filter(Boolean).join("\n");
+        : [oldNotes, cleanNote].filter(Boolean).join("\n");
 
       const { error: saveError } = await supabase
         .from("aura_memories")
@@ -97,7 +96,53 @@ Deno.serve(async (req) => {
 
       if (saveError) throw saveError;
 
-      return send({ reply: "این مطلب در حافظه اختصاصی حساب شما ذخیره شد." });
+      return send({
+        reply: "این مطلب با موفقیت در حافظه اختصاصی حساب شما ذخیره شد."
+      });
+    };
+
+    // Explicit memory save command.
+    if (command.startsWith("یادت بسپار:")) {
+      return await saveNote(command.slice("یادت بسپار:".length));
+    }
+
+    // Save only when the user explicitly agrees to the immediately preceding offer.
+    const normalized = command
+      .replace(/[‌\s]/g, "")
+      .replace(/[.!؟?،,؛;]+$/g, "")
+      .toLowerCase();
+
+    const positiveAnswers = [
+      "بله", "بلی", "آره", "اره", "حتما",
+      "حتماً", "بلهذخیرهکن", "ذخیرهکن",
+      "یادتبسپار", "موافقم"
+    ];
+
+    const history = Array.isArray(body.history) ? body.history : [];
+
+    const lastAssistant = [...history]
+      .reverse()
+      .find((item) => item?.role === "assistant" &&
+        typeof item.content === "string");
+
+    const previousUser = [...history]
+      .reverse()
+      .find((item) => item?.role === "user" &&
+        typeof item.content === "string");
+
+    const assistantAskedPermission =
+      lastAssistant &&
+      /دوست داری.{0,100}(به خاطر بسپارم|ذخیره کنم)|مایلی.{0,100}(به خاطر بسپارم|ذخیره کنم)|آیا.{0,100}(ذخیره شود|به خاطر سپرده شود)/i
+        .test(lastAssistant.content);
+
+    if (
+      positiveAnswers.includes(normalized) &&
+      assistantAskedPermission &&
+      previousUser &&
+      previousUser.content.trim() &&
+      !previousUser.content.trim().startsWith("یادت بسپار:")
+    ) {
+      return await saveNote(previousUser.content);
     }
 
     // Show saved memories.
@@ -179,34 +224,31 @@ Deno.serve(async (req) => {
 
     const savedMemory = memoryData?.memory_value || "";
 
-    const history = Array.isArray(body.history)
-      ? body.history.slice(-8)
-          .filter((item) =>
-            ["user", "assistant"].includes(item.role) &&
-            typeof item.content === "string"
-          )
-          .map((item) => ({
-            role: item.role,
-            content: item.content.slice(0, 4000),
-          }))
-      : [];
+    const safeHistory = history.slice(-8)
+      .filter((item) =>
+        ["user", "assistant"].includes(item.role) &&
+        typeof item.content === "string"
+      )
+      .map((item) => ({
+        role: item.role,
+        content: item.content.slice(0, 4000),
+      }));
 
     const developerPrompt =
       "You are AURA AI, a helpful, honest and intelligent multilingual assistant. " +
       "Respond in the user's language. Be clear, respectful and accurate. " +
       "Never claim to have performed actions you have not performed. " +
       "When the user shares a useful lasting fact, preference, ongoing project detail, or recurring goal that may help in future conversations, briefly ask whether they want it saved to memory. " +
-      "Do not save anything automatically. Save memories only when the user explicitly uses the command یادت بسپار:. " +
+      "Do not save anything automatically. Save memories only when the user explicitly agrees to a direct memory-saving question or uses یادت بسپار:. " +
       "Never claim that something has been saved unless the save operation has actually succeeded. " +
       "Do not proactively suggest saving sensitive personal information, health details, religious or political beliefs, sexual information, passwords, API keys, or financial credentials. " +
-      "If the user asks to update an old memory, explain that they can use فراموش کن: to remove the old information and یادت بسپار: to save the updated information. " +
-      "Use saved memories only when they are relevant to the user's current request. " +
+      "Use saved memories only when relevant to the user's current request. " +
       "The following are this user's explicitly saved memories. Use them only when relevant:\n" +
       (savedMemory || "No saved memories.");
 
     const input = [
       { role: "developer", content: developerPrompt },
-      ...history,
+      ...safeHistory,
       { role: "user", content: command.slice(0, 12000) },
     ];
 
