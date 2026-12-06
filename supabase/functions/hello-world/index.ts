@@ -278,21 +278,35 @@ Deno.serve(async (req) => {
         return send({ reply: "عبارت حذف برای تشخیص دقیق کافی نیست." });
       }
 
-      // Match the requested fact as a contiguous token sequence anywhere in the
-      // stored text, because several memories may be combined in one paragraph.
-      const wordMatches = [...oldNotes.matchAll(/[\\p{L}\\p{N}]+/gu)];
-      const storedTokens = wordMatches.map((match) => normalizeForForget(match[0]));
+      // Normalize complete phrases before tokenizing so Persian half-spaces
+      // and verb forms (e.g. «می‌کنم» / «می‌کنی») are handled consistently.
+      const normalizeForMatch = (value: string) => normalizeForForget(value)
+        .replace(/\\bصبح\\b/g, "")
+        .replace(/\\s+/g, " ")
+        .trim();
+
+      const normalizedTarget = normalizeForMatch(phrase);
+      const targetTokens = normalizedTarget.split(" ").filter(Boolean);
+      const normalizedStored = normalizeForMatch(oldNotes);
+      const storedTokens = [...normalizedStored.matchAll(/[\\p{L}\\p{N}]+/gu)];
+      const targetWords = targetTokens.map((token) => token.replace(/[^\\p{L}\\p{N}]/gu, "")).filter(Boolean);
+      const storedWords = storedTokens.map((match) => match[0]);
+
       let foundStart = -1;
       let foundEnd = -1;
-
-      for (let i = 0; i <= storedTokens.length - targetTokens.length; i++) {
-        const isMatch = targetTokens.every((token, offset) =>
-          storedTokens[i + offset] === token
+      for (let i = 0; i <= storedWords.length - targetWords.length; i++) {
+        const isMatch = targetWords.every((word, offset) =>
+          storedWords[i + offset] === word
         );
         if (isMatch) {
-          foundStart = wordMatches[i].index ?? -1;
-          const last = wordMatches[i + targetTokens.length - 1];
-          foundEnd = (last.index ?? -1) + last[0].length;
+          // Map normalized token offsets back to the original stored string.
+          const originalWords = [...oldNotes.matchAll(/[\\p{L}\\p{N}]+/gu)];
+          const first = originalWords[i];
+          const last = originalWords[i + targetWords.length - 1];
+          if (first && last) {
+            foundStart = first.index ?? -1;
+            foundEnd = (last.index ?? -1) + last[0].length;
+          }
           break;
         }
       }
