@@ -273,10 +273,6 @@ Deno.serve(async (req) => {
         .trim();
 
       const target = normalizeForForget(phrase);
-      const targetTokens = target.split(" ").filter(Boolean);
-      if (!targetTokens.length) {
-        return send({ reply: "عبارت حذف برای تشخیص دقیق کافی نیست." });
-      }
 
       // Tokenize original text while retaining offsets. Treat «می‌کنم»,
       // «می‌کنی», etc. as the same verb stem and ignore optional «صبح».
