@@ -47,6 +47,12 @@ small{color:var(--muted);line-height:2}
 <button id="signup">ثبت‌نام</button>
 <button id="login" class="secondary">ورود</button>
 </div>
+<button id="forgot" class="secondary" type="button">فراموشی رمز عبور</button>
+<section id="recoveryPanel" hidden>
+<p>برای تعیین رمز جدید، رمز دلخواهتان را وارد کنید:</p>
+<input id="newPassword" type="password" autocomplete="new-password" placeholder="رمز جدید، حداقل ۶ کاراکتر">
+<button id="savePassword" type="button">ذخیره رمز جدید</button>
+</section>
 <div id="status"></div>
 </section>
 
@@ -74,6 +80,7 @@ const $=id=>document.getElementById(id);
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let history=[];
+let recoveryMode=false;
 
 function showSession(session){
 $("authPanel").hidden=!!session;
@@ -88,6 +95,50 @@ return;
 }
 showSession(data.session);
 }
+
+$("forgot").onclick=async()=>{
+const email=$("email").value.trim();
+if(!email){
+$("status").textContent="ابتدا ایمیل حساب خود را وارد کنید.";
+return;
+}
+$("status").textContent="در حال ارسال لینک بازیابی...";
+$("forgot").disabled=true;
+try{
+const {error}=await db.auth.resetPasswordForEmail(email,{
+redirectTo:location.origin+location.pathname
+});
+if(error)throw error;
+$("status").textContent="اگر این ایمیل در AURA ثبت شده باشد، لینک بازیابی برای آن ارسال می‌شود. صندوق ورودی و پوشه هرزنامه را بررسی کنید.";
+}catch(e){
+$("status").textContent="خطا: "+e.message;
+}finally{
+$("forgot").disabled=false;
+}
+};
+
+$("savePassword").onclick=async()=>{
+const password=$("newPassword").value;
+if(password.length<6){
+$("status").textContent="رمز جدید باید حداقل ۶ کاراکتر باشد.";
+return;
+}
+$("savePassword").disabled=true;
+$("status").textContent="در حال ذخیره رمز جدید...";
+try{
+const {error}=await db.auth.updateUser({password});
+if(error)throw error;
+$("recoveryPanel").hidden=true;
+$("newPassword").value="";
+$("status").textContent="رمز عبور با موفقیت تغییر کرد. اکنون می‌توانید با رمز جدید وارد شوید.";
+await db.auth.signOut();
+showSession(null);
+}catch(e){
+$("status").textContent="خطا: "+e.message;
+}finally{
+$("savePassword").disabled=false;
+}
+};
 
 $("signup").onclick=async()=>{
 const email=$("email").value.trim();
@@ -164,8 +215,17 @@ showSession(null);
 $("status").textContent="از حساب خارج شدید.";
 };
 
-db.auth.onAuthStateChange((_event,session)=>{
+db.auth.onAuthStateChange((event,session)=>{
+if(event==="PASSWORD_RECOVERY"){
+recoveryMode=true;
+$("recoveryPanel").hidden=false;
+$("status").textContent="لینک بازیابی تأیید شد. رمز جدید را وارد کنید.";
+}
 showSession(session);
+if(recoveryMode){
+$("authPanel").hidden=false;
+$("chatPanel").hidden=true;
+}
 });
 
 $("send").onclick=async()=>{
@@ -227,6 +287,9 @@ $("email").placeholder=en?"Email":"ایمیل";
 $("password").placeholder=en?"Password (at least 6 characters)":"رمز عبور، حداقل ۶ کاراکتر";
 $("signup").textContent=en?"Sign up":"ثبت‌نام";
 $("login").textContent=en?"Login":"ورود";
+$("forgot").textContent=en?"Forgot password":"فراموشی رمز عبور";
+$("newPassword").placeholder=en?"New password (at least 6 characters)":"رمز جدید، حداقل ۶ کاراکتر";
+$("savePassword").textContent=en?"Save new password":"ذخیره رمز جدید";
 $("prompt").placeholder=en?"Write your message...":"پیام خود را بنویسید...";
 $("send").textContent=en?"Send message":"ارسال پیام";
 $("logout").textContent=en?"Sign out":"خروج از حساب";
