@@ -278,35 +278,39 @@ Deno.serve(async (req) => {
         return send({ reply: "عبارت حذف برای تشخیص دقیق کافی نیست." });
       }
 
-      // Normalize complete phrases before tokenizing so Persian half-spaces
-      // and verb forms (e.g. «می‌کنم» / «می‌کنی») are handled consistently.
-      const normalizeForMatch = (value: string) => normalizeForForget(value)
-        .replace(/\\bصبح\\b/g, "")
-        .replace(/\\s+/g, " ")
+      // Tokenize original text while retaining offsets; ignore optional «صبح»
+      // and normalize Persian verb endings on each token.
+      const normalizeToken = (value: string) => normalizeForForget(value)
+        .replace(/[^\\p{L}\\p{N}]/gu, "")
         .trim();
 
-      const normalizedTarget = normalizeForMatch(phrase);
-      const targetTokens = normalizedTarget.split(" ").filter(Boolean);
-      const normalizedStored = normalizeForMatch(oldNotes);
-      const storedTokens = [...normalizedStored.matchAll(/[\\p{L}\\p{N}]+/gu)];
-      const targetWords = targetTokens.map((token) => token.replace(/[^\\p{L}\\p{N}]/gu, "")).filter(Boolean);
-      const storedWords = storedTokens.map((match) => match[0]);
+      const originalWords = [...oldNotes.matchAll(/[\\p{L}\\p{N}]+/gu)];
+      const storedTokens = originalWords
+        .map((match, index) => ({
+          token: normalizeToken(match[0]),
+          index,
+          start: match.index ?? -1,
+          end: (match.index ?? -1) + match[0].length,
+        }))
+        .filter((item) => item.token && item.token !== "صبح");
+
+      const targetTokens = phrase.match(/[\\p{L}\\p{N}]+/gu)
+        ?.map(normalizeToken)
+        .filter((token) => token && token !== "صبح") || [];
+
+      if (!targetTokens.length) {
+        return send({ reply: "عبارت حذف برای تشخیص دقیق کافی نیست؛ هیچ اطلاعاتی تغییر نکرد." });
+      }
 
       let foundStart = -1;
       let foundEnd = -1;
-      for (let i = 0; i <= storedWords.length - targetWords.length; i++) {
-        const isMatch = targetWords.every((word, offset) =>
-          storedWords[i + offset] === word
+      for (let i = 0; i <= storedTokens.length - targetTokens.length; i++) {
+        const isMatch = targetTokens.every((token, offset) =>
+          storedTokens[i + offset].token === token
         );
         if (isMatch) {
-          // Map normalized token offsets back to the original stored string.
-          const originalWords = [...oldNotes.matchAll(/[\\p{L}\\p{N}]+/gu)];
-          const first = originalWords[i];
-          const last = originalWords[i + targetWords.length - 1];
-          if (first && last) {
-            foundStart = first.index ?? -1;
-            foundEnd = (last.index ?? -1) + last[0].length;
-          }
+          foundStart = storedTokens[i].start;
+          foundEnd = storedTokens[i + targetTokens.length - 1].end;
           break;
         }
       }
