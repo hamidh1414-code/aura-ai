@@ -125,12 +125,30 @@ Deno.serve(async (req) => {
 
       const oldNotes = data?.memory_value || "";
       const lines = oldNotes.split("\n");
-      if (!lines.some((line) => line.trim() === oldPhrase)) {
-        return send({ reply: "مطلب قدیمی دقیقاً در حافظه پیدا نشد؛ هیچ تغییری انجام نشد." });
+      // Normalize harmless wording differences (e.g. optional leading "من")
+      // while still requiring one unique matching saved line.
+      const normalizeMemoryLine = (value) => value
+        .normalize("NFC")
+        .replace(/[يى]/g, "ی")
+        .replace(/ك/g, "ک")
+        .replace(/[.!؟?،,؛;]+/g, "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/^من\s+/, "");
+      const normalizedOldPhrase = normalizeMemoryLine(oldPhrase);
+      const matchingLines = lines.filter(
+        (line) => normalizeMemoryLine(line) === normalizedOldPhrase
+      );
+      if (matchingLines.length === 0) {
+        return send({ reply: "مطلب قدیمی در حافظه با این عبارت پیدا نشد؛ هیچ تغییری انجام نشد. لطفاً دستور حافظه‌ام را بررسی کنید و عبارت قدیمی را دقیق‌تر بفرستید." });
+      }
+      if (matchingLines.length > 1) {
+        return send({ reply: "چند مورد مشابه در حافظه پیدا شد؛ برای جلوگیری از تغییر اشتباه، هیچ تغییری انجام نشد." });
       }
 
+      const matchedLine = matchingLines[0].trim();
       const replacedLines = lines.map((line) =>
-        line.trim() === oldPhrase ? newPhrase : line.trim()
+        line.trim() === matchedLine ? newPhrase : line.trim()
       ).filter(Boolean);
       const updatedNotes = [...new Set(replacedLines)].join("\n");
 
