@@ -278,25 +278,42 @@ Deno.serve(async (req) => {
         return send({ reply: "عبارت حذف برای تشخیص دقیق کافی نیست." });
       }
 
-      // Tokenize original text while retaining offsets; ignore optional «صبح»
-      // and normalize Persian verb endings on each token.
-      const normalizeToken = (value: string) => normalizeForForget(value)
-        .replace(/[^\\p{L}\\p{N}]/gu, "")
-        .trim();
+      // Tokenize original text while retaining offsets. Treat «می‌کنم»,
+      // «می‌کنی», etc. as the same verb stem and ignore optional «صبح».
+      const rawWords = [...oldNotes.matchAll(/[\\p{L}\\p{N}]+/gu)];
+      const rawTarget = phrase.match(/[\\p{L}\\p{N}]+/gu) || [];
+      const normalizeToken = (value: string) => value
+        .normalize("NFC")
+        .replace(/[يى]/g, "ی")
+        .replace(/ك/g, "ک")
+        .toLowerCase();
 
-      const originalWords = [...oldNotes.matchAll(/[\\p{L}\\p{N}]+/gu)];
-      const storedTokens = originalWords
-        .map((match, index) => ({
-          token: normalizeToken(match[0]),
-          index,
-          start: match.index ?? -1,
-          end: (match.index ?? -1) + match[0].length,
-        }))
-        .filter((item) => item.token && item.token !== "صبح");
+      const canonicalize = (words: Array<{ token: string; start: number; end: number }>) => {
+        const output: Array<{ token: string; start: number; end: number }> = [];
+        for (let i = 0; i < words.length; i++) {
+          const current = words[i];
+          if (current.token === "صبح") continue;
+          if (current.token === "می" && words[i + 1] &&
+              ["کنم", "کنی", "کند", "کنید", "کنند"].includes(words[i + 1].token)) {
+            output.push({ token: "می", start: current.start, end: words[i + 1].end });
+            i++;
+          } else {
+            output.push(current);
+          }
+        }
+        return output;
+      };
 
-      const targetTokens = phrase.match(/[\\p{L}\\p{N}]+/gu)
-        ?.map(normalizeToken)
-        .filter((token) => token && token !== "صبح") || [];
+      const storedTokens = canonicalize(rawWords.map((match) => ({
+        token: normalizeToken(match[0]),
+        start: match.index ?? -1,
+        end: (match.index ?? -1) + match[0].length,
+      })));
+      const targetTokens = canonicalize(rawTarget.map((word, index) => ({
+        token: normalizeToken(word),
+        start: index,
+        end: index + 1,
+      })));
 
       if (!targetTokens.length) {
         return send({ reply: "عبارت حذف برای تشخیص دقیق کافی نیست؛ هیچ اطلاعاتی تغییر نکرد." });
@@ -305,8 +322,8 @@ Deno.serve(async (req) => {
       let foundStart = -1;
       let foundEnd = -1;
       for (let i = 0; i <= storedTokens.length - targetTokens.length; i++) {
-        const isMatch = targetTokens.every((token, offset) =>
-          storedTokens[i + offset].token === token
+        const isMatch = targetTokens.every((item, offset) =>
+          storedTokens[i + offset].token === item.token
         );
         if (isMatch) {
           foundStart = storedTokens[i].start;
