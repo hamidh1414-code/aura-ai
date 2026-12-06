@@ -290,7 +290,7 @@ Deno.serve(async (req) => {
       "Never claim that something has been saved unless the save operation has actually succeeded. " +
       "Do not proactively suggest saving sensitive personal information, health details, religious or political beliefs, sexual information, passwords, API keys, or financial credentials. " +
       "Use saved memories only when relevant to the user's current request. " +
-      "If a new lasting fact conflicts with a saved fact, do not append or replace it automatically. Explain the conflict briefly and ask whether the user wants to replace the old fact. Only perform the replacement when the user explicitly sends the command format: به‌روزرسانی حافظه: old fact => new fact. " +
+      "If a new lasting fact conflicts with a saved fact, do not append or replace it automatically. Explain the old and new facts briefly and ask whether the user wants to replace the old fact. If the user agrees, show them the exact command to send, filled in with the old and new facts: به‌روزرسانی حافظه: old fact => new fact. Do not claim the memory changed until that command is sent and the database update succeeds. " +
       "The following are this user's explicitly saved memories. Use them only when relevant:\n" +
       (savedMemory || "No saved memories.");
 
