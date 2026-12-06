@@ -244,7 +244,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Forget a specific saved phrase.
+    // Forget one specific fact, even when memories were saved as a combined paragraph.
     if (command.startsWith("فراموش کن:")) {
       const phrase = command.slice("فراموش کن:".length).trim();
 
@@ -262,16 +262,40 @@ Deno.serve(async (req) => {
       if (error) throw error;
 
       const oldNotes = data?.memory_value || "";
-      const remaining = oldNotes
-        .split("\n")
-        .filter((line) => !line.includes(phrase))
-        .join("\n");
+      const normalizeForForget = (value: string) => value
+        .normalize("NFC")
+        .replace(/[يى]/g, "ی")
+        .replace(/ك/g, "ک")
+        .replace(/[.!؟?،,؛;»«"“”]+/g, " ")
+        .replace(/می[‌ ]?(کنم|کنی|کند|کنید|کنند)/g, "می")
+        .replace(/^\s*من\s+/, "")
+        .replace(/\s+/g, " ")
+        .trim();
 
-      if (remaining === oldNotes) {
-        return send({ reply: "این مطلب در حافظه پیدا نشد." });
+      const target = normalizeForForget(phrase);
+      const targetTokens = target.split(" ").filter(Boolean);
+      if (!targetTokens.length) {
+        return send({ reply: "عبارت حذف برای تشخیص دقیق کافی نیست." });
       }
 
-      if (remaining.trim()) {
+      const sentences = oldNotes
+        .split(/(?<=[.!؟?؛؛])\s*|\n+/)
+        .map((part) => part.trim())
+        .filter(Boolean);
+
+      const matches = (part: string) => {
+        const candidateTokens = normalizeForForget(part).split(" ").filter(Boolean);
+        if (candidateTokens.length !== targetTokens.length) return false;
+        return candidateTokens.every((token, index) => token === targetTokens[index]);
+      };
+
+      const remainingSentences = sentences.filter((part) => !matches(part));
+      if (remainingSentences.length === sentences.length) {
+        return send({ reply: "این مطلب با همین عبارت در حافظه پیدا نشد؛ هیچ اطلاعاتی تغییر نکرد." });
+      }
+
+      const remaining = remainingSentences.join(" ").trim();
+      if (remaining) {
         const { error: updateError } = await supabase
           .from("aura_memories")
           .update({
@@ -292,7 +316,7 @@ Deno.serve(async (req) => {
         if (deleteError) throw deleteError;
       }
 
-      return send({ reply: "مطلب مشخص‌شده از حافظه شما حذف شد." });
+      return send({ reply: "مطلب مشخص‌شده حذف شد؛ سایر موارد حافظه حفظ شدند." });
     }
 
     // Load only this user's memories.
