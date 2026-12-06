@@ -100,7 +100,8 @@ Deno.serve(async (req) => {
       });
     };
 
-    // Replace one exact saved memory line only on an explicit user command.
+    // Replace the requested fact wherever it occurs, including inside older
+    // combined notes. Deduplicate repeated sentences after replacement.
     if (command.startsWith("به‌روزرسانی حافظه:") || command.startsWith("به روزرسانی حافظه:")) {
       const payload = command.slice(command.indexOf(":") + 1).trim();
       const separator = payload.indexOf("=>");
@@ -124,38 +125,53 @@ Deno.serve(async (req) => {
       if (error) throw error;
 
       const oldNotes = data?.memory_value || "";
-      const lines = oldNotes.split("\n");
-      // Normalize harmless wording differences (e.g. optional leading "من")
-      // while still requiring one unique matching saved line.
-      const normalizeMemoryLine = (value) => value
+      const normalizeMemoryText = (value: string) => value
         .normalize("NFC")
         .replace(/[يى]/g, "ی")
         .replace(/ك/g, "ک")
-        .replace(/[.!؟?،,؛;]+/g, "")
+        .replace(/[.!؟?،,؛;»«"“”]+/g, "")
         .replace(/\s+/g, " ")
         .trim()
         .replace(/^من\s+/, "");
-      const normalizedOldPhrase = normalizeMemoryLine(oldPhrase);
-      const matchingLines = lines.filter(
-        (line) => normalizeMemoryLine(line) === normalizedOldPhrase
+
+      const oldCore = normalizeMemoryText(oldPhrase);
+      const newClean = newPhrase.trim();
+      const escapedWords = oldCore.split(" ").filter(Boolean).map((word) =>
+        word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
       );
-      if (matchingLines.length === 0) {
-        return send({ reply: "مطلب قدیمی در حافظه با این عبارت پیدا نشد؛ هیچ تغییری انجام نشد. لطفاً دستور حافظه‌ام را بررسی کنید و عبارت قدیمی را دقیق‌تر بفرستید." });
-      }
-      if (matchingLines.length > 1) {
-        return send({ reply: "چند مورد مشابه در حافظه پیدا شد؛ برای جلوگیری از تغییر اشتباه، هیچ تغییری انجام نشد." });
+      if (!escapedWords.length) {
+        return send({ reply: "عبارت قدیمی معتبر نیست؛ هیچ تغییری انجام نشد." });
       }
 
-      const matchedLine = matchingLines[0].trim();
-      const replacedLines = lines.map((line) =>
-        line.trim() === matchedLine ? newPhrase : line.trim()
-      ).filter(Boolean);
-      const updatedNotes = [...new Set(replacedLines)].join("\n");
+      // Match optional leading «من» and flexible spaces; replace every
+      // occurrence so stale copies inside combined notes are not left behind.
+      const phrasePattern = new RegExp(
+        "(?:من\\s+)?" + escapedWords.join("\\s+"),
+        "g"
+      );
+      const matches = oldNotes.match(phrasePattern) || [];
+      if (matches.length === 0) {
+        return send({ reply: "مطلب قدیمی در حافظه پیدا نشد؛ هیچ تغییری انجام نشد." });
+      }
+
+      let updatedText = oldNotes.replace(phrasePattern, newClean);
+      const sentences = updatedText
+        .split(/(?<=[.!؟?])\\s+|\\n+/)
+        .map((part) => part.trim())
+        .filter(Boolean);
+      const seen = new Set<string>();
+      const uniqueSentences = sentences.filter((sentence) => {
+        const key = normalizeMemoryText(sentence);
+        if (!key || seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      updatedText = uniqueSentences.join("\\n");
 
       const { error: updateError } = await supabase
         .from("aura_memories")
         .update({
-          memory_value: updatedNotes,
+          memory_value: updatedText.slice(-12000),
           updated_at: new Date().toISOString(),
         })
         .eq("user_id", userId)
@@ -163,7 +179,9 @@ Deno.serve(async (req) => {
 
       if (updateError) throw updateError;
 
-      return send({ reply: "حافظه با موفقیت به‌روزرسانی شد. مطلب جدید جایگزین مطلب قدیمی شد." });
+      return send({
+        reply: `حافظه به‌روزرسانی شد. ${matches.length} مورد از مطلب قدیمی جایگزین شد و موارد تکراری یکسان‌سازی شدند.`
+      });
     }
 
     // Explicit memory save command.
