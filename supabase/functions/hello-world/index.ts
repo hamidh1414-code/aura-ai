@@ -278,23 +278,34 @@ Deno.serve(async (req) => {
         return send({ reply: "عبارت حذف برای تشخیص دقیق کافی نیست." });
       }
 
-      const sentences = oldNotes
-        .split(/(?<=[.!؟?؛؛])\s*|\n+/)
-        .map((part) => part.trim())
-        .filter(Boolean);
+      // Match the requested fact as a contiguous token sequence anywhere in the
+      // stored text, because several memories may be combined in one paragraph.
+      const wordMatches = [...oldNotes.matchAll(/[\\p{L}\\p{N}]+/gu)];
+      const storedTokens = wordMatches.map((match) => normalizeForForget(match[0]));
+      let foundStart = -1;
+      let foundEnd = -1;
 
-      const matches = (part: string) => {
-        const candidateTokens = normalizeForForget(part).split(" ").filter(Boolean);
-        if (candidateTokens.length !== targetTokens.length) return false;
-        return candidateTokens.every((token, index) => token === targetTokens[index]);
-      };
+      for (let i = 0; i <= storedTokens.length - targetTokens.length; i++) {
+        const isMatch = targetTokens.every((token, offset) =>
+          storedTokens[i + offset] === token
+        );
+        if (isMatch) {
+          foundStart = wordMatches[i].index ?? -1;
+          const last = wordMatches[i + targetTokens.length - 1];
+          foundEnd = (last.index ?? -1) + last[0].length;
+          break;
+        }
+      }
 
-      const remainingSentences = sentences.filter((part) => !matches(part));
-      if (remainingSentences.length === sentences.length) {
+      if (foundStart < 0 || foundEnd <= foundStart) {
         return send({ reply: "این مطلب با همین عبارت در حافظه پیدا نشد؛ هیچ اطلاعاتی تغییر نکرد." });
       }
 
-      const remaining = remainingSentences.join(" ").trim();
+      const remaining = (oldNotes.slice(0, foundStart) + " " + oldNotes.slice(foundEnd))
+        .replace(/[ \\t]{2,}/g, " ")
+        .replace(/\\s+([،؛,.!?؟])/g, "$1")
+        .replace(/([،؛,.!?؟])(?:[،؛,.!?؟])+/g, "$1")
+        .trim();
       if (remaining) {
         const { error: updateError } = await supabase
           .from("aura_memories")
