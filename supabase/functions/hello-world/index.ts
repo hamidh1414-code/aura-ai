@@ -81,9 +81,8 @@ Deno.serve(async (req) => {
       if (readError) throw readError;
 
       const oldNotes = oldData?.memory_value || "";
-      const newNotes = oldNotes.includes(cleanNote)
-        ? oldNotes
-        : [oldNotes, cleanNote].filter(Boolean).join("\n");
+      const existingLines = oldNotes.split("\n").map((line) => line.trim()).filter(Boolean);
+      const newNotes = [...new Set([...existingLines, cleanNote])].join("\n");
 
       const { error: saveError } = await supabase
         .from("aura_memories")
@@ -100,6 +99,54 @@ Deno.serve(async (req) => {
         reply: "این مطلب با موفقیت در حافظه اختصاصی حساب شما ذخیره شد."
       });
     };
+
+    // Replace one exact saved memory line only on an explicit user command.
+    if (command.startsWith("به‌روزرسانی حافظه:") || command.startsWith("به روزرسانی حافظه:")) {
+      const payload = command.slice(command.indexOf(":") + 1).trim();
+      const separator = payload.indexOf("=>");
+      if (separator < 0) {
+        return send({ reply: "قالب درست: به‌روزرسانی حافظه: مطلب قدیمی => مطلب جدید" });
+      }
+
+      const oldPhrase = payload.slice(0, separator).trim();
+      const newPhrase = payload.slice(separator + 2).trim().slice(0, 2000);
+      if (!oldPhrase || !newPhrase) {
+        return send({ reply: "برای به‌روزرسانی، هم مطلب قدیمی و هم مطلب جدید باید مشخص باشند." });
+      }
+
+      const { data, error } = await supabase
+        .from("aura_memories")
+        .select("memory_value")
+        .eq("user_id", userId)
+        .eq("memory_key", "user_notes")
+        .maybeSingle();
+
+      if (error) throw error;
+
+      const oldNotes = data?.memory_value || "";
+      const lines = oldNotes.split("\n");
+      if (!lines.some((line) => line.trim() === oldPhrase)) {
+        return send({ reply: "مطلب قدیمی دقیقاً در حافظه پیدا نشد؛ هیچ تغییری انجام نشد." });
+      }
+
+      const replacedLines = lines.map((line) =>
+        line.trim() === oldPhrase ? newPhrase : line.trim()
+      ).filter(Boolean);
+      const updatedNotes = [...new Set(replacedLines)].join("\n");
+
+      const { error: updateError } = await supabase
+        .from("aura_memories")
+        .update({
+          memory_value: updatedNotes,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("user_id", userId)
+        .eq("memory_key", "user_notes");
+
+      if (updateError) throw updateError;
+
+      return send({ reply: "حافظه با موفقیت به‌روزرسانی شد. مطلب جدید جایگزین مطلب قدیمی شد." });
+    }
 
     // Explicit memory save command.
     if (command.startsWith("یادت بسپار:")) {
@@ -243,6 +290,7 @@ Deno.serve(async (req) => {
       "Never claim that something has been saved unless the save operation has actually succeeded. " +
       "Do not proactively suggest saving sensitive personal information, health details, religious or political beliefs, sexual information, passwords, API keys, or financial credentials. " +
       "Use saved memories only when relevant to the user's current request. " +
+      "If a new lasting fact conflicts with a saved fact, do not append or replace it automatically. Explain the old and new facts briefly and ask whether the user wants to replace the old fact. If the user agrees, show them the exact command to send, filled in with the old and new facts: به‌روزرسانی حافظه: old fact => new fact. Do not claim the memory changed until that command is sent and the database update succeeds. " +
       "The following are this user's explicitly saved memories. Use them only when relevant:\n" +
       (savedMemory || "No saved memories.");
 
