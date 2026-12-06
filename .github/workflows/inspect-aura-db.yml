@@ -14,14 +14,16 @@ jobs:
     steps:
       - name: Read database schema and RLS status
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_READONLY_TOKEN }}
           PROJECT_REF: twthxdbjuirhmrzabavn
         run: |
           set -euo pipefail
+          QUERY="SELECT c.relname AS table_name, c.relrowsecurity AS rls_enabled, c.relforcerowsecurity AS rls_forced, p.policyname, p.cmd AS policy_command, p.roles, p.qual AS using_expression, p.with_check AS check_expression FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace LEFT JOIN pg_catalog.pg_policies p ON p.schemaname = n.nspname AND p.tablename = c.relname WHERE n.nspname = 'public' AND c.relname = 'aura_memories' ORDER BY p.policyname;"
+          jq -n --arg query "$QUERY" '{query:$query}' > /tmp/request.json
           curl --fail-with-body --silent --show-error \
             -X POST "https://api.supabase.com/v1/projects/${PROJECT_REF}/database/query/read-only" \
             -H "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d '{"query":"SELECT c.relname AS table_name, c.relrowsecurity AS rls_enabled, c.relforcerowsecurity AS rls_forced, p.policyname, p.cmd AS policy_command, p.roles, p.qual AS using_expression, p.with_check AS check_expression FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace LEFT JOIN pg_policies p ON p.schemaname = n.nspname AND p.tablename = c.relname WHERE n.nspname = ''public'' AND c.relname = ''aura_memories'' ORDER BY p.policyname;"}' \
+            --data-binary @/tmp/request.json \
             -o /tmp/aura-db-inspection.json
           cat /tmp/aura-db-inspection.json
