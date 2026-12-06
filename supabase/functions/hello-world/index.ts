@@ -156,7 +156,7 @@ Deno.serve(async (req) => {
 
       let updatedText = oldNotes.replace(phrasePattern, newClean);
       const sentences = updatedText
-        .split(/(?<=[.!؟?])\\s+|\\n+/)
+        .split(/(?<=[.!؟?])\s+|\n+/)
         .map((part) => part.trim())
         .filter(Boolean);
       const seen = new Set<string>();
@@ -280,8 +280,8 @@ Deno.serve(async (req) => {
 
       // Tokenize original text while retaining offsets. Treat «می‌کنم»,
       // «می‌کنی», etc. as the same verb stem and ignore optional «صبح».
-      const rawWords = [...oldNotes.matchAll(/[\\p{L}\\p{N}]+/gu)];
-      const rawTarget = phrase.match(/[\\p{L}\\p{N}]+/gu) || [];
+      const rawWords = [...oldNotes.matchAll(/[\p{L}\p{N}]+/gu)];
+      const rawTarget = phrase.match(/[\p{L}\p{N}]+/gu) || [];
       const normalizeToken = (value: string) => value
         .normalize("NFC")
         .replace(/[يى]/g, "ی")
@@ -337,8 +337,8 @@ Deno.serve(async (req) => {
       }
 
       const remaining = (oldNotes.slice(0, foundStart) + " " + oldNotes.slice(foundEnd))
-        .replace(/[ \\t]{2,}/g, " ")
-        .replace(/\\s+([،؛,.!?؟])/g, "$1")
+        .replace(/[ \t]{2,}/g, " ")
+        .replace(/\s+([،؛,.!?؟])/g, "$1")
         .replace(/([،؛,.!?؟])(?:[،؛,.!?؟])+/g, "$1")
         .trim();
       if (remaining) {
