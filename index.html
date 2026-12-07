@@ -43,6 +43,10 @@ button:disabled{opacity:.55}
 .message.user{align-self:flex-start;background:#e8f1eb;color:#173b2d;border:1px solid #d4e4d8}
 .message.assistant{align-self:flex-end;background:#eff7f1;color:#17231f;border:1px solid #dcebe0}
 .message.error{align-self:flex-end;background:#fff1f0;color:#9b2620;border:1px solid #f2d0cd}
+.data-info{font-size:13px;color:#64736c;margin:12px 0 20px}
+.data-info details{background:#fff;border:1px solid #e0e9e2;border-radius:12px;padding:12px 14px}
+.data-info summary{cursor:pointer;color:var(--green);font-weight:bold}
+.data-info p{line-height:1.9;margin:10px 0 0}
 .privacy-notice{font-size:13px;line-height:1.9;color:#64736c;background:#f5f8f5;border:1px solid #e0e9e2;border-radius:10px;padding:10px 12px;margin:10px 0}
 .composer-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 4px}
 .chat-actions{display:flex;gap:8px}
@@ -104,6 +108,12 @@ small{color:var(--muted);line-height:2}
 <div id="messages" aria-live="polite"></div>
 </section>
 
+<section class="data-info" id="dataInfo">
+<details>
+<summary id="dataInfoTitle">اطلاعات درباره تاریخچه و حافظه</summary>
+<p id="dataInfoText">گفت‌وگوی اخیر در نشست همین مرورگر نگهداری می‌شود و آرشیو دائمی گفتگو در سرور هنوز فعال نیست. حافظه بلندمدت فقط وقتی ذخیره می‌شود که خودتان صریحاً درخواست کنید یا آن را تأیید کنید.</p>
+</details>
+</section>
 <footer style="text-align:center;color:#8a9890;font-size:12px;line-height:2;padding:12px">
 <div>© 2026 AURA AI · Think Beyond. Create the Future.</div>
 <div id="aiNotice">پاسخ‌های هوش مصنوعی ممکن است نیازمند بررسی و تأیید شما باشند.</div>
@@ -410,6 +420,8 @@ $("featureTwoTitle").textContent=en?"Learning & Translation":"یادگیری و 
 $("featureTwoText").textContent=en?"Learn concepts more easily and translate between Persian and English.":"مفاهیم را ساده‌تر یاد بگیرید و بین فارسی و انگلیسی ترجمه کنید.";
 $("featureThreeTitle").textContent=en?"Thinking & Problem Solving":"فکر کردن و حل مسئله";
 $("featureThreeText").textContent=en?"Get help with planning, decisions and finding solutions.":"برای برنامه‌ریزی، تصمیم‌گیری و پیدا کردن راه‌حل کمک بگیرید.";
+$("dataInfoTitle").textContent=en?"About chat history and memory":"اطلاعات درباره تاریخچه و حافظه";
+$("dataInfoText").textContent=en?"Recent conversation history is kept in this browser tab session; a permanent server-side chat archive is not enabled yet. Long-term memory is saved only when you explicitly request or confirm it.":"گفت‌وگوی اخیر در نشست همین مرورگر نگهداری می‌شود و آرشیو دائمی گفتگو در سرور هنوز فعال نیست. حافظه بلندمدت فقط وقتی ذخیره می‌شود که خودتان صریحاً درخواست کنید یا آن را تأیید کنید.";
 $("aiNotice").textContent=en?"AI responses may require your review and verification.":"پاسخ‌های هوش مصنوعی ممکن است نیازمند بررسی و تأیید شما باشند.";
 $("privacyNotice").textContent=en?"Your message is sent to the AI service to generate a response. Do not enter passwords, banking details or confidential information.":"برای پاسخ‌گویی، پیام شما به سرویس هوش مصنوعی ارسال می‌شود. لطفاً رمز عبور، اطلاعات بانکی یا اطلاعات محرمانه را وارد نکنید.";
 $("authTitle").textContent=en?"Login or Sign up":"ورود یا ثبت‌نام";
