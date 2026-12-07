@@ -111,7 +111,7 @@ small{color:var(--muted);line-height:2}
 <section class="data-info" id="dataInfo">
 <details>
 <summary id="dataInfoTitle">اطلاعات درباره تاریخچه و حافظه</summary>
-<p id="dataInfoText">گفت‌وگوی اخیر در نشست همین مرورگر نگهداری می‌شود و آرشیو دائمی گفتگو در سرور هنوز فعال نیست. حافظه بلندمدت فقط وقتی ذخیره می‌شود که خودتان صریحاً درخواست کنید یا آن را تأیید کنید.</p>
+<p id="dataInfoText">تاریخچه گفت‌وگو روی همین دستگاه و مرورگر ذخیره می‌شود؛ با پاک‌کردن داده‌های مرورگر ممکن است حذف شود. آرشیو ابری و همگام‌سازی بین دستگاه‌ها هنوز فعال نیست. حافظه بلندمدت فقط وقتی ذخیره می‌شود که خودتان صریحاً درخواست کنید یا آن را تأیید کنید.</p>
 </details>
 </section>
 <footer style="text-align:center;color:#8a9890;font-size:12px;line-height:2;padding:12px">
@@ -140,7 +140,7 @@ function historyStorageKey(userId){
 function renderMessages(extra){
   if(activeUserId){
     try{
-      sessionStorage.setItem(historyStorageKey(activeUserId),JSON.stringify(history.slice(-16)));
+      localStorage.setItem(historyStorageKey(activeUserId),JSON.stringify(history.slice(-16)));
     }catch(storageError){
       console.warn("AURA session history could not be saved:",storageError);
     }
@@ -165,7 +165,7 @@ function renderMessages(extra){
 $("newChat").onclick=()=>{
   history=[];
   if(activeUserId){
-    try{sessionStorage.removeItem(historyStorageKey(activeUserId));}catch(storageError){}
+    try{localStorage.removeItem(historyStorageKey(activeUserId));}catch(storageError){}
   }
   renderMessages();
   $("prompt").value="";
@@ -181,13 +181,13 @@ $("landing").hidden=!!session;
 $("features").hidden=!!session;
 const nextUserId=session?.user?.id||null;
 if(nextUserId!==activeUserId){
-  // Keep the previous account's tab-session history when signing out or
-  // switching accounts; each account has its own isolated storage key.
+  // Keep each account's history in this browser on this device when signing out
+  // or switching accounts; each account has its own isolated storage key.
   activeUserId=nextUserId;
   history=[];
   if(activeUserId){
     try{
-      const saved=sessionStorage.getItem(historyStorageKey(activeUserId));
+      const saved=localStorage.getItem(historyStorageKey(activeUserId));
       const parsed=saved?JSON.parse(saved):[];
       if(Array.isArray(parsed)){
         history=parsed.filter(item=>
@@ -421,7 +421,7 @@ $("featureTwoText").textContent=en?"Learn concepts more easily and translate bet
 $("featureThreeTitle").textContent=en?"Thinking & Problem Solving":"فکر کردن و حل مسئله";
 $("featureThreeText").textContent=en?"Get help with planning, decisions and finding solutions.":"برای برنامه‌ریزی، تصمیم‌گیری و پیدا کردن راه‌حل کمک بگیرید.";
 $("dataInfoTitle").textContent=en?"About chat history and memory":"اطلاعات درباره تاریخچه و حافظه";
-$("dataInfoText").textContent=en?"Recent conversation history is kept in this browser tab session; a permanent server-side chat archive is not enabled yet. Long-term memory is saved only when you explicitly request or confirm it.":"گفت‌وگوی اخیر در نشست همین مرورگر نگهداری می‌شود و آرشیو دائمی گفتگو در سرور هنوز فعال نیست. حافظه بلندمدت فقط وقتی ذخیره می‌شود که خودتان صریحاً درخواست کنید یا آن را تأیید کنید.";
+$("dataInfoText").textContent=en?"Conversation history is saved in this browser on this device and may be removed if browser data is cleared. Cloud archiving and cross-device sync are not enabled yet. Long-term memory is saved only when you explicitly request or confirm it.":"گفت‌وگوی اخیر در نشست همین مرورگر نگهداری می‌شود و آرشیو دائمی گفتگو در سرور هنوز فعال نیست. حافظه بلندمدت فقط وقتی ذخیره می‌شود که خودتان صریحاً درخواست کنید یا آن را تأیید کنید.";
 $("aiNotice").textContent=en?"AI responses may require your review and verification.":"پاسخ‌های هوش مصنوعی ممکن است نیازمند بررسی و تأیید شما باشند.";
 $("privacyNotice").textContent=en?"Your message is sent to the AI service to generate a response. Do not enter passwords, banking details or confidential information.":"برای پاسخ‌گویی، پیام شما به سرویس هوش مصنوعی ارسال می‌شود. لطفاً رمز عبور، اطلاعات بانکی یا اطلاعات محرمانه را وارد نکنید.";
 $("authTitle").textContent=en?"Login or Sign up":"ورود یا ثبت‌نام";
