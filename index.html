@@ -13,7 +13,17 @@ body{margin:0;font-family:Tahoma,Arial,sans-serif;background:var(--paper);color:
 header{background:linear-gradient(135deg,#022c22,var(--green2));color:white;padding:20px;display:flex;align-items:center;justify-content:space-between}
 .brand{font-size:25px;font-weight:bold}
 .brand span{color:var(--gold)}
-main{max-width:750px;margin:35px auto;padding:15px}
+main{max-width:900px;margin:35px auto;padding:15px}
+.hero{background:linear-gradient(135deg,#022c22,#047857);color:#fff;border-radius:22px;padding:32px 26px;margin-bottom:20px;box-shadow:0 14px 36px rgba(2,44,34,.12)}
+.hero h1{color:#fff;font-size:clamp(26px,5vw,40px);line-height:1.5;margin:0 0 10px}
+.hero p{color:#e3eee8;line-height:2;font-size:16px;max-width:680px}
+.hero .gold{color:var(--gold)}
+.hero-cta{max-width:260px;background:var(--gold);color:#173b2d;margin-top:12px}
+.features{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0 26px}
+.feature{background:#fff;border:1px solid #e0e9e2;border-radius:15px;padding:17px}
+.feature h3{margin:0 0 8px;font-size:17px}
+.feature p{margin:0;color:var(--muted);line-height:1.9;font-size:14px}
+.section-kicker{color:var(--gold);font-weight:bold;letter-spacing:.04em}
 .panel{background:white;border:1px solid #e0e9e2;border-radius:18px;padding:20px;margin-bottom:18px}
 h1,h2,h3{color:var(--green)}
 input,textarea,button,select{width:100%;padding:13px;margin:7px 0;border:1px solid #d6e0d9;border-radius:10px;font:16px Tahoma}
@@ -46,6 +56,17 @@ small{color:var(--muted);line-height:2}
 </header>
 
 <main>
+<section class="hero" id="landing">
+<div class="section-kicker">AURA AI · YOUR INTELLIGENT FUTURE</div>
+<h1 id="heroTitle">فکر بزرگ‌تر؛ کارهای هوشمندانه‌تر.</h1>
+<p id="heroText">AURA AI دستیار هوشمند شما برای نوشتن، ترجمه، یادگیری، ایده‌پردازی و حل مسئله است. ساده شروع کنید و سریع‌تر به نتیجه برسید.</p>
+<button id="startNow" class="hero-cta" type="button">شروع با AURA AI</button>
+</section>
+<section class="features" id="features">
+<article class="feature"><h3 id="featureOneTitle">نوشتن و تولید محتوا</h3><p id="featureOneText">متن بنویسید، ویرایش کنید و ایده‌های خود را به محتوای کاربردی تبدیل کنید.</p></article>
+<article class="feature"><h3 id="featureTwoTitle">یادگیری و ترجمه</h3><p id="featureTwoText">مفاهیم را ساده‌تر یاد بگیرید و بین فارسی و انگلیسی ترجمه کنید.</p></article>
+<article class="feature"><h3 id="featureThreeTitle">فکر کردن و حل مسئله</h3><p id="featureThreeText">برای برنامه‌ریزی، تصمیم‌گیری و پیدا کردن راه‌حل کمک بگیرید.</p></article>
+</section>
 <section class="panel" id="authPanel">
 <h2 id="authTitle">ورود یا ثبت‌نام</h2>
 <input id="email" type="email" autocomplete="email" placeholder="ایمیل">
@@ -130,7 +151,14 @@ $("newChat").onclick=()=>{
   $("prompt").value="";
 };
 
+$("startNow").onclick=()=>{
+$("authPanel").scrollIntoView({behavior:"smooth",block:"center"});
+$("email").focus({preventScroll:true});
+};
+
 function showSession(session){
+$("landing").hidden=!!session;
+$("features").hidden=!!session;
 const nextUserId=session?.user?.id||null;
 if(nextUserId!==activeUserId){
   // Keep the previous account's tab-session history when signing out or
@@ -363,6 +391,15 @@ $("lang").onchange=()=>{
 const en=$("lang").value==="en";
 document.documentElement.lang=en?"en":"fa";
 document.documentElement.dir=en?"ltr":"rtl";
+$("heroTitle").textContent=en?"Think bigger. Work smarter.":"فکر بزرگ‌تر؛ کارهای هوشمندانه‌تر.";
+$("heroText").textContent=en?"AURA AI is your intelligent assistant for writing, translation, learning, brainstorming and problem-solving. Get started simply and move toward results faster.":"AURA AI دستیار هوشمند شما برای نوشتن، ترجمه، یادگیری، ایده‌پردازی و حل مسئله است. ساده شروع کنید و سریع‌تر به نتیجه برسید.";
+$("startNow").textContent=en?"Get started with AURA AI":"شروع با AURA AI";
+$("featureOneTitle").textContent=en?"Writing & Content":"نوشتن و تولید محتوا";
+$("featureOneText").textContent=en?"Write, edit and turn ideas into useful content.":"متن بنویسید، ویرایش کنید و ایده‌های خود را به محتوای کاربردی تبدیل کنید.";
+$("featureTwoTitle").textContent=en?"Learning & Translation":"یادگیری و ترجمه";
+$("featureTwoText").textContent=en?"Learn concepts more easily and translate between Persian and English.":"مفاهیم را ساده‌تر یاد بگیرید و بین فارسی و انگلیسی ترجمه کنید.";
+$("featureThreeTitle").textContent=en?"Thinking & Problem Solving":"فکر کردن و حل مسئله";
+$("featureThreeText").textContent=en?"Get help with planning, decisions and finding solutions.":"برای برنامه‌ریزی، تصمیم‌گیری و پیدا کردن راه‌حل کمک بگیرید.";
 $("authTitle").textContent=en?"Login or Sign up":"ورود یا ثبت‌نام";
 $("email").placeholder=en?"Email":"ایمیل";
 $("password").placeholder=en?"Password (at least 6 characters)":"رمز عبور، حداقل ۶ کاراکتر";
