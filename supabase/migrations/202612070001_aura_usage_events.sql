@@ -21,10 +21,5 @@ create policy "Users can read their own AURA usage"
   using (auth.uid() = user_id);
 
 drop policy if exists "Users can insert their own AURA usage" on public.aura_usage_events;
-create policy "Users can insert their own AURA usage"
-  on public.aura_usage_events
-  for insert
-  to authenticated
-  with check (auth.uid() = user_id);
-
-grant select, insert on public.aura_usage_events to authenticated;
+revoke insert on public.aura_usage_events from anon, authenticated;
+grant select on public.aura_usage_events to authenticated;
