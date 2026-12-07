@@ -534,11 +534,24 @@ Deno.serve(async (req) => {
     // Record lightweight usage metadata only; never store prompts or replies.
     // This is optional until the accompanying SQL migration is applied.
     try {
-      await supabase.from("aura_usage_events").insert({
-        user_id: userId,
-        request_chars: command.length,
-        response_chars: reply.length,
-      });
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceRoleKey) {
+        console.warn("AURA usage metering unavailable: service role key is not configured.");
+      } else {
+        const usageAdmin = createClient(supabaseUrl, serviceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { error: usageError } = await usageAdmin
+          .from("aura_usage_events")
+          .insert({
+            user_id: userId,
+            request_chars: command.length,
+            response_chars: reply.length,
+          });
+        if (usageError) {
+          console.warn("AURA usage event could not be recorded:", usageError);
+        }
+      }
     } catch (usageError) {
       console.warn("AURA usage event could not be recorded:", usageError);
     }
