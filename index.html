@@ -119,7 +119,7 @@ small{color:var(--muted);line-height:2}
 <section class="data-info" id="dataInfo">
 <details>
 <summary id="dataInfoTitle">اطلاعات درباره تاریخچه و حافظه</summary>
-<p id="dataInfoText">تاریخچه گفت‌وگو روی همین دستگاه و مرورگر ذخیره می‌شود؛ با پاک‌کردن داده‌های مرورگر ممکن است حذف شود. آرشیو ابری و همگام‌سازی بین دستگاه‌ها هنوز فعال نیست. حافظه بلندمدت فقط وقتی ذخیره می‌شود که خودتان صریحاً درخواست کنید یا آن را تأیید کنید.</p>
+<p id="dataInfoText">تاریخچه گفت‌وگو روی همین دستگاه و مرورگر ذخیره می‌شود؛ با پاک‌کردن داده‌های مرورگر ممکن است حذف شود. آرشیو ابری و همگام‌سازی بین دستگاه‌ها هنوز فعال نیست. حافظه بلندمدت فقط با دستور صریح «یادت بسپار: ...» ذخیره می‌شود.</p>
 </details>
 </section>
 <footer style="text-align:center;color:#8a9890;font-size:12px;line-height:2;padding:12px">
@@ -471,6 +471,9 @@ renderMessages({text:quotaText,notice:true});
 $("prompt").value="";
 
 }catch(e){
+if(history.length && history[history.length-1].role==="user" && history[history.length-1].content===message){
+history.pop();
+}
 renderMessages({text:"خطا: "+e.message,error:true});
 }finally{
 $("send").disabled=false;
