@@ -100,6 +100,24 @@ Deno.serve(async (req) => {
       });
     };
 
+    // Replace the complete memory only when the user explicitly requests it.
+    if (command.startsWith("تنظیم حافظه:")) {
+      const cleanMemory = command.slice("تنظیم حافظه:".length).trim().slice(0, 12000);
+      if (!cleanMemory) {
+        return send({ reply: "متن حافظه خالی است؛ هیچ تغییری انجام نشد." }, 400);
+      }
+      const { error: replaceError } = await supabase
+        .from("aura_memories")
+        .upsert({
+          user_id: userId,
+          memory_key: "user_notes",
+          memory_value: cleanMemory,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "user_id,memory_key" });
+      if (replaceError) throw replaceError;
+      return send({ reply: "حافظه شما با متن جدید جایگزین شد." });
+    }
+
     // Replace the requested fact wherever it occurs, including inside older
     // combined notes. Deduplicate repeated sentences after replacement.
     if (command.startsWith("به‌روزرسانی حافظه:") || command.startsWith("به روزرسانی حافظه:")) {
@@ -166,7 +184,7 @@ Deno.serve(async (req) => {
         seen.add(key);
         return true;
       });
-      updatedText = uniqueSentences.join("\\n");
+      updatedText = uniqueSentences.join("\n");
 
       const { error: updateError } = await supabase
         .from("aura_memories")
