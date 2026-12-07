@@ -5,6 +5,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#064e3b">
+<meta name="description" content="AURA AI is your intelligent assistant for writing, translation, learning, brainstorming and problem-solving.">
+<meta name="application-name" content="AURA AI">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AURA AI — Think Beyond. Create the Future.">
+<meta property="og:description" content="Your intelligent assistant for writing, learning, translation and problem-solving.">
+<meta name="twitter:card" content="summary">
+<meta name="color-scheme" content="light">
 <title>AURA AI — Think Beyond. Create the Future.</title>
 <style>
 :root{--green:#064e3b;--green2:#047857;--gold:#d6b45a;--ink:#17231f;--muted:#64736c;--paper:#f5f8f5}
@@ -95,8 +102,9 @@ small{color:var(--muted);line-height:2}
 <div id="messages" aria-live="polite"></div>
 </section>
 
-<footer style="text-align:center;color:#8a9890;font-size:12px">
-© 2026 AURA AI · Think Beyond. Create the Future.
+<footer style="text-align:center;color:#8a9890;font-size:12px;line-height:2;padding:12px">
+<div>© 2026 AURA AI · Think Beyond. Create the Future.</div>
+<div id="aiNotice">پاسخ‌های هوش مصنوعی ممکن است نیازمند بررسی و تأیید شما باشند.</div>
 </footer>
 </main>
 
@@ -400,6 +408,7 @@ $("featureTwoTitle").textContent=en?"Learning & Translation":"یادگیری و 
 $("featureTwoText").textContent=en?"Learn concepts more easily and translate between Persian and English.":"مفاهیم را ساده‌تر یاد بگیرید و بین فارسی و انگلیسی ترجمه کنید.";
 $("featureThreeTitle").textContent=en?"Thinking & Problem Solving":"فکر کردن و حل مسئله";
 $("featureThreeText").textContent=en?"Get help with planning, decisions and finding solutions.":"برای برنامه‌ریزی، تصمیم‌گیری و پیدا کردن راه‌حل کمک بگیرید.";
+$("aiNotice").textContent=en?"AI responses may require your review and verification.":"پاسخ‌های هوش مصنوعی ممکن است نیازمند بررسی و تأیید شما باشند.";
 $("authTitle").textContent=en?"Login or Sign up":"ورود یا ثبت‌نام";
 $("email").placeholder=en?"Email":"ایمیل";
 $("password").placeholder=en?"Password (at least 6 characters)":"رمز عبور، حداقل ۶ کاراکتر";
