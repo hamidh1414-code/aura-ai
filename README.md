@@ -63,6 +63,10 @@ Before usage events can be recorded, an administrator must apply that SQL migrat
 
 The Edge Function uses `AURA_MODEL` when that environment variable is set; otherwise it defaults to `gpt-6-luna`. The default model ID is listed in the official OpenAI API model catalog. A different value should be used only if that model is enabled for the API project associated with `OPENAI_API_KEY`. ChatGPT subscription model access does not automatically grant API access.
 
+## Cloud conversation history
+
+The frontend syncs the signed-in user's latest 16 messages with `aura_chat_history` using the user's Supabase session. Row-level security restricts select/insert/update/delete to `auth.uid() = user_id`. Local browser history remains as a fallback. To enable cross-device sync, apply migration `202612070003_aura_chat_history.sql` after the two earlier migrations in the Supabase SQL Editor. Until that migration is applied, chat continues to use local browser storage and reports that cloud history is unavailable. The cloud row stores message text; users should avoid sharing sensitive information in chats.
+
 ## Daily trial quota setup
 
 The backend includes a 50-request-per-account daily trial quota. It checks and increments usage atomically before making an AI request, and returns HTTP 429 when the limit is reached. The backend deployment alone does not activate the quota: an administrator must apply `supabase/migrations/202612070002_aura_daily_quota.sql` in the Supabase SQL Editor. Until that migration is applied, the function deliberately fails open so chat remains available. The quota resets at 00:00 UTC. Requests that reach the quota check may count even if the upstream AI request later fails.
@@ -72,6 +76,7 @@ The backend includes a 50-request-per-account daily trial quota. It checks and i
 Apply these migrations in the Supabase SQL Editor, in this order:
 
 1. `supabase/migrations/202612070001_aura_usage_events.sql` — enables privacy-preserving usage-event reporting.
-2. `supabase/migrations/202612070002_aura_daily_quota.sql` — creates the atomic daily quota counter used by the Edge Function.
+2. `supabase/migrations/202612070002_aura_daily_quota.sql`
+3. `supabase/migrations/202612070003_aura_chat_history.sql` — creates the atomic daily quota counter used by the Edge Function.
 
 After running each migration, verify it completed without SQL errors. The GitHub deployment workflow publishes the Edge Function; it does not execute database migrations. Until migration 2 is applied successfully, daily limits are not enforced. Until migration 1 is applied successfully, the usage report cannot show recorded events. Never paste the service-role key into the browser or commit it to this repository.
