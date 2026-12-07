@@ -252,44 +252,10 @@ Deno.serve(async (req) => {
       return await saveNote(command.slice("یادت بسپار:".length));
     }
 
-    // Save only when the user explicitly agrees to the immediately preceding offer.
-    const normalized = command
-      .replace(/[‌\s]/g, "")
-      .replace(/[.!؟?،,؛;]+$/g, "")
-      .toLowerCase();
-
-    const positiveAnswers = [
-      "بله", "بلی", "آره", "اره", "حتما",
-      "حتماً", "بلهذخیرهکن", "ذخیرهکن",
-      "یادتبسپار", "موافقم"
-    ];
+    // Client-supplied chat history is untrusted and must never authorize a memory write.
+    // Memory writes require the explicit "یادت بسپار:" command above.
 
     const history = Array.isArray(body.history) ? body.history : [];
-
-    const lastAssistant = [...history]
-      .reverse()
-      .find((item) => item?.role === "assistant" &&
-        typeof item.content === "string");
-
-    const previousUser = [...history]
-      .reverse()
-      .find((item) => item?.role === "user" &&
-        typeof item.content === "string");
-
-    const assistantAskedPermission =
-      lastAssistant &&
-      /دوست داری.{0,100}(به خاطر بسپارم|ذخیره کنم)|مایلی.{0,100}(به خاطر بسپارم|ذخیره کنم)|آیا.{0,100}(ذخیره شود|به خاطر سپرده شود)/i
-        .test(lastAssistant.content);
-
-    if (
-      positiveAnswers.includes(normalized) &&
-      assistantAskedPermission &&
-      previousUser &&
-      previousUser.content.trim() &&
-      !previousUser.content.trim().startsWith("یادت بسپار:")
-    ) {
-      return await saveNote(previousUser.content);
-    }
 
     // Show saved memories.
     if (command === "حافظه‌ام" || command === "نمایش حافظه") {
@@ -463,7 +429,7 @@ Deno.serve(async (req) => {
       "Respond in the user's language. Be clear, respectful and accurate. " +
       "Never claim to have performed actions you have not performed. " +
       "When the user shares a useful lasting fact, preference, ongoing project detail, or recurring goal that may help in future conversations, briefly ask whether they want it saved to memory. " +
-      "Do not save anything automatically. Save memories only when the user explicitly agrees to a direct memory-saving question or uses یادت بسپار:. " +
+      "Do not save anything automatically. Save memories only when the user uses the explicit command یادت بسپار:. " +
       "Never claim that something has been saved unless the save operation has actually succeeded. " +
       "Do not proactively suggest saving sensitive personal information, health details, religious or political beliefs, sexual information, passwords, API keys, or financial credentials. " +
       "Use saved memories only when relevant to the user's current request. " +
