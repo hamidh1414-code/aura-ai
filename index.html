@@ -446,7 +446,17 @@ history:history.slice(0,-1)
 
 const data=await response.json();
 
-if(!response.ok)throw new Error(data.error||"خطای سرور: "+response.status);
+if(!response.ok){
+let serverMessage=data.error||"خطای سرور: "+response.status;
+if(response.status===429&&data.quota){
+const resetDate=new Date(data.quota.resets_at);
+const resetText=Number.isNaN(resetDate.getTime())?"":resetDate.toLocaleString();
+serverMessage=$( "lang" ).value==="en"
+? `${serverMessage} Usage: ${data.quota.used}/${data.quota.limit}. Resets: ${resetText}`
+: `${serverMessage} میزان مصرف: ${data.quota.used}/${data.quota.limit}. زمان شروع مجدد: ${resetText}`;
+}
+throw new Error(serverMessage);
+}
 if(!data.reply)throw new Error("پاسخی از سرور دریافت نشد.");
 
 history.push({role:"assistant",content:data.reply});
