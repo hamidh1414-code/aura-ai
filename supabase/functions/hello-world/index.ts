@@ -546,7 +546,7 @@ Deno.serve(async (req) => {
     }
 
     if (!response.ok) {
-      console.error("OpenAI API error:", result);
+      console.error("OpenAI API error:", { status: response.status, type: result?.error?.type, code: result?.error?.code });
       return send({
         error: "خطا در ارتباط با هوش مصنوعی. لطفاً دوباره تلاش کنید."
       }, 502);
@@ -557,7 +557,13 @@ Deno.serve(async (req) => {
       .flatMap((item) => item.content || [])
       .filter((item) => item.type === "output_text")
       .map((item) => item.text)
-      .join("\n");
+      .join("\n")
+      .trim();
+
+    if (!reply) {
+      console.error("OpenAI returned no displayable text:", { status: response.status });
+      return send({ error: "پاسخ متنی از سرویس هوش مصنوعی دریافت نشد؛ لطفاً دوباره تلاش کنید." }, 502);
+    }
 
     // Record lightweight usage metadata only; never store prompts or replies.
     // This is optional until the accompanying SQL migration is applied.
