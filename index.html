@@ -107,7 +107,13 @@ small{color:var(--muted);line-height:2}
 <div class="chat-actions">
 <button id="newChat" class="secondary" type="button">گفت‌وگوی جدید</button>
 <button id="showUsage" class="secondary" type="button">گزارش مصرف</button>
+<button id="showAdmin" class="secondary" type="button" hidden>پنل مدیریت</button>
 </div>
+<section id="adminPanel" class="data-info" hidden aria-live="polite">
+<strong>پنل مدیریت AURA</strong>
+<p id="adminStatus">برای مشاهده آمار، پنل را باز کنید.</p>
+<div id="adminStats"></div>
+</section>
 <section id="usagePanel" class="data-info" hidden aria-live="polite">
 <strong>گزارش مصرف ۷ روز اخیر</strong>
 <p id="usageStatus">برای دریافت گزارش، دکمه را بزنید.</p>
@@ -264,6 +270,61 @@ async function loadUsageReport(){
 
 $("showUsage").onclick=loadUsageReport;
 
+async function loadAdminOverview(){
+  $("adminPanel").hidden=false;
+  $("adminStatus").textContent="در حال دریافت آمار مدیریتی...";
+  $("adminStats").replaceChildren();
+  $("showAdmin").disabled=true;
+  try{
+    const {data:{session},error:sessionError}=await db.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!session)throw new Error("ابتدا وارد حساب شوید.");
+    const response=await fetch(SUPABASE_URL+"/functions/v1/"+FUNCTION_NAME,{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "apikey":SUPABASE_KEY,
+        "Authorization":"Bearer "+session.access_token
+      },
+      body:JSON.stringify({action:"admin_overview"})
+    });
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"خطای دریافت آمار مدیریت");
+    const labels=[
+      ["تعداد درخواست‌ها در ۷ روز",data.usage_7d],
+      ["مجموع درخواست‌های امروز",data.requests_today],
+      ["زمان گزارش",data.generated_at?new Date(data.generated_at).toLocaleString():"—"]
+    ];
+    for(const [label,value] of labels){
+      const item=document.createElement("p");
+      item.textContent=label+": "+(value===null||value===undefined?"در دسترس نیست":value);
+      $("adminStats").appendChild(item);
+    }
+    const title=document.createElement("p");
+    title.textContent="وضعیت اشتراک‌ها:";
+    $("adminStats").appendChild(title);
+    const counts=data.subscription_counts||{};
+    const keys=Object.keys(counts);
+    if(!keys.length){
+      const empty=document.createElement("p");
+      empty.textContent=data.subscriptions_available?"هنوز اشتراکی ثبت نشده است.":"جدول اشتراک‌ها هنوز فعال نیست.";
+      $("adminStats").appendChild(empty);
+    }else{
+      for(const key of keys){
+        const item=document.createElement("p");
+        item.textContent=key+": "+counts[key];
+        $("adminStats").appendChild(item);
+      }
+    }
+    $("adminStatus").textContent="آمار مدیریتی حساب‌های AURA";
+  }catch(error){
+    $("adminStatus").textContent="خطا: "+error.message;
+  }finally{
+    $("showAdmin").disabled=false;
+  }
+}
+$("showAdmin").onclick=loadAdminOverview;
+
 $("newChat").onclick=()=>{
   const userId=activeUserId;
   history=[];
@@ -310,6 +371,12 @@ if(session && $("usagePanel") && !$("usagePanel").hidden){
 }
 $("authPanel").hidden=!!session;
 $("chatPanel").hidden=!session;
+if(!session){
+  $("adminPanel").hidden=true;
+  $("showAdmin").hidden=true;
+}else{
+  $("showAdmin").hidden=false;
+}
 }
 
 async function checkSession(){
