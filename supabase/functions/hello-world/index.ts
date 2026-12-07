@@ -443,8 +443,9 @@ Deno.serve(async (req) => {
       )
       .map((item) => ({
         role: item.role,
-        content: item.content.slice(0, 1500),
-      }));
+        content: item.content.trim().slice(0, 1500),
+      }))
+      .filter((item) => item.content.length > 0);
 
     const developerPrompt =
       "You are AURA AI, a helpful, honest and intelligent multilingual assistant. " +
