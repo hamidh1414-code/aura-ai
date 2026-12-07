@@ -81,10 +81,11 @@ The backend includes a 50-request-per-account daily trial quota. It checks and i
 
 ## Database activation checklist
 
-Apply these migrations in the Supabase SQL Editor, in this order:
+Apply these migrations in the Supabase SQL Editor, in this exact order:
 
-1. `supabase/migrations/202612070001_aura_usage_events.sql` — enables privacy-preserving usage-event reporting.
-2. `supabase/migrations/202612070002_aura_daily_quota.sql`
-3. `supabase/migrations/202612070003_aura_chat_history.sql` — creates the atomic daily quota counter used by the Edge Function.
+1. `supabase/migrations/202612070001_aura_usage_events.sql` — usage reporting.
+2. `supabase/migrations/202612070002_aura_daily_quota.sql` — daily trial quota.
+3. `supabase/migrations/202612070003_aura_chat_history.sql` — per-account cloud chat history.
+4. `supabase/migrations/202612070004_aura_subscriptions.sql` — subscription entitlement records.
 
-After running each migration, verify it completed without SQL errors. The GitHub deployment workflow publishes the Edge Function; it does not execute database migrations. Until migration 2 is applied successfully, daily limits are not enforced. Until migration 1 is applied successfully, the usage report cannot show recorded events. Never paste the service-role key into the browser or commit it to this repository.
+The GitHub workflows deploy the static site and Edge Function; they do not execute SQL migrations. Until the migrations are applied, the related database-backed features remain unavailable. Configure the Supabase Edge Function secret `AURA_ADMIN_EMAILS` with the exact administrator email address(es), separated by commas, before using the admin dashboard. Never expose the service-role key in the browser or commit it to this repository.
