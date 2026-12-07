@@ -273,14 +273,15 @@ async function loadUsageReport(){
 $("showUsage").onclick=loadUsageReport;
 
 async function loadAdminOverview(){
+  const en=$("lang").value==="en";
   $("adminPanel").hidden=false;
-  $("adminStatus").textContent="در حال دریافت آمار مدیریتی...";
+  $("adminStatus").textContent=en?"Loading admin metrics...":"در حال دریافت آمار مدیریتی...";
   $("adminStats").replaceChildren();
   $("showAdmin").disabled=true;
   try{
     const {data:{session},error:sessionError}=await db.auth.getSession();
     if(sessionError)throw sessionError;
-    if(!session)throw new Error("ابتدا وارد حساب شوید.");
+    if(!session)throw new Error(en?"Please sign in first.":"ابتدا وارد حساب شوید.");
     const response=await fetch(SUPABASE_URL+"/functions/v1/"+FUNCTION_NAME,{
       method:"POST",
       headers:{
@@ -291,21 +292,30 @@ async function loadAdminOverview(){
       body:JSON.stringify({action:"admin_overview"})
     });
     const data=await response.json();
-    if(!response.ok)throw new Error(data.error||"خطای دریافت آمار مدیریت");
-    const labels=[
+    if(!response.ok)throw new Error(data.error||(en?"Could not load admin metrics":"خطای دریافت آمار مدیریت"));
+    const labels=en?[
+      ["Requests in the last 7 days",data.usage_7d],
+      ["Requests today",data.requests_today],
+      ["Report time",data.generated_at?new Date(data.generated_at).toLocaleString("en-US"):"—"]
+    ]:[
       ["تعداد درخواست‌ها در ۷ روز",data.usage_7d],
       ["مجموع درخواست‌های امروز",data.requests_today],
-      ["زمان گزارش",data.generated_at?new Date(data.generated_at).toLocaleString():"—"]
+      ["زمان گزارش",data.generated_at?new Date(data.generated_at).toLocaleString("fa-IR"):"—"]
     ];
     for(const [label,value] of labels){
       const item=document.createElement("p");
-      item.textContent=label+": "+(value===null||value===undefined?"در دسترس نیست":value);
+      item.textContent=label+": "+(value===null||value===undefined?(en?"Unavailable":"در دسترس نیست"):value);
       $("adminStats").appendChild(item);
     }
     const healthTitle=document.createElement("p");
-    healthTitle.textContent="وضعیت فعال‌سازی پایگاه داده:";
+    healthTitle.textContent=en?"Database readiness:":"وضعیت فعال‌سازی پایگاه داده:";
     $("adminStats").appendChild(healthTitle);
-    const healthItems=[
+    const healthItems=en?[
+      ["Usage reporting",data.usage_available],
+      ["Daily quota",data.quota_available],
+      ["Cloud history",data.history_available],
+      ["Subscriptions",data.subscriptions_available]
+    ]:[
       ["گزارش مصرف",data.usage_available],
       ["سهمیه روزانه",data.quota_available],
       ["تاریخچه ابری",data.history_available],
@@ -313,33 +323,38 @@ async function loadAdminOverview(){
     ];
     for(const [label,available] of healthItems){
       const item=document.createElement("p");
-      item.textContent=label+": "+(available?"فعال":"نیازمند اجرای فایل SQL");
+      item.textContent=label+": "+(available?(en?"Active":"فعال"):(en?"SQL migration required":"نیازمند اجرای فایل SQL"));
       $("adminStats").appendChild(item);
     }
     if(data.history_available){
       const historyCount=document.createElement("p");
-      historyCount.textContent="حساب‌های دارای تاریخچه ابری: "+(data.history_accounts??0);
+      historyCount.textContent=(en?"Accounts with cloud history: ":"حساب‌های دارای تاریخچه ابری: ")+(data.history_accounts??0);
       $("adminStats").appendChild(historyCount);
     }
     const title=document.createElement("p");
-    title.textContent="وضعیت اشتراک‌ها:";
+    title.textContent=en?"Subscription status:":"وضعیت اشتراک‌ها:";
     $("adminStats").appendChild(title);
     const counts=data.subscription_counts||{};
     const keys=Object.keys(counts);
     if(!keys.length){
       const empty=document.createElement("p");
-      empty.textContent=data.subscriptions_available?"هنوز اشتراکی ثبت نشده است.":"جدول اشتراک‌ها هنوز فعال نیست.";
+      empty.textContent=data.subscriptions_available
+        ?(en?"No subscriptions have been recorded yet.":"هنوز اشتراکی ثبت نشده است.")
+        :(en?"The subscriptions table is not active yet.":"جدول اشتراک‌ها هنوز فعال نیست.");
       $("adminStats").appendChild(empty);
     }else{
       for(const key of keys){
         const item=document.createElement("p");
-        item.textContent=key+": "+counts[key];
+        const parts=key.split(":");
+        const planNames=en?{free:"Free",plus:"Plus",pro:"Pro"}:{free:"رایگان",plus:"پلاس",pro:"پرو"};
+        const statusNames=en?{pending:"Pending",active:"Active",past_due:"Past due",canceled:"Canceled",expired:"Expired"}:{pending:"در انتظار",active:"فعال",past_due:"معوق",canceled:"لغوشده",expired:"منقضی"};
+        item.textContent=(planNames[parts[0]]||parts[0])+" · "+(statusNames[parts[1]]||parts[1])+": "+counts[key];
         $("adminStats").appendChild(item);
       }
     }
-    $("adminStatus").textContent=$("lang").value==="en"?"AURA account administration metrics":"آمار مدیریتی حساب‌های AURA";
+    $("adminStatus").textContent=en?"AURA account administration metrics":"آمار مدیریتی حساب‌های AURA";
   }catch(error){
-    $("adminStatus").textContent=($("lang").value==="en"?"Error: ":"خطا: ")+error.message;
+    $("adminStatus").textContent=(en?"Error: ":"خطا: ")+error.message;
   }finally{
     $("showAdmin").disabled=false;
   }
