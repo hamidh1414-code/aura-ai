@@ -139,6 +139,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let history=[];
 let activeUserId=null;
+let historySyncing=false;
 let recoveryMode=false;
 
 function historyStorageKey(userId){
@@ -146,6 +147,7 @@ function historyStorageKey(userId){
 }
 
 async function loadCloudHistory(userId){
+  historySyncing=true;
   try{
     const {data,error}=await db.from("aura_chat_history")
       .select("messages")
@@ -168,6 +170,8 @@ async function loadCloudHistory(userId){
     if(activeUserId===userId){
       $("status").textContent="تاریخچه ابری هنوز فعال نیست؛ گفتگوها فعلاً روی همین دستگاه ذخیره می‌شوند.";
     }
+  }finally{
+    if(activeUserId===userId)historySyncing=false;
   }
 }
 
@@ -468,6 +472,10 @@ $("send").click();
 $("send").onclick=async()=>{
 const message=$("prompt").value.trim();
 if(!message)return;
+if(historySyncing){
+  $("status").textContent="در حال همگام‌سازی تاریخچه؛ چند لحظه دیگر دوباره ارسال کنید.";
+  return;
+}
 
 $("send").disabled=true;
 history.push({role:"user",content:message});
@@ -545,7 +553,7 @@ $("featureTwoText").textContent=en?"Learn concepts more easily and translate bet
 $("featureThreeTitle").textContent=en?"Thinking & Problem Solving":"فکر کردن و حل مسئله";
 $("featureThreeText").textContent=en?"Get help with planning, decisions and finding solutions.":"برای برنامه‌ریزی، تصمیم‌گیری و پیدا کردن راه‌حل کمک بگیرید.";
 $("dataInfoTitle").textContent=en?"About chat history and memory":"اطلاعات درباره تاریخچه و حافظه";
-$("dataInfoText").textContent=en?"Conversation history is saved in this browser on this device and may be removed if browser data is cleared. It is not yet synced across devices. Long-term memory is saved only when you explicitly request or confirm it. Usage quotas and paid plans are not active yet.":"تاریخچه گفت‌وگو روی همین دستگاه و مرورگر ذخیره می‌شود و با پاک‌کردن داده‌های مرورگر ممکن است حذف شود؛ هنوز بین دستگاه‌ها همگام‌سازی نمی‌شود. حافظه بلندمدت فقط با درخواست یا تأیید صریح شما ذخیره می‌شود. سهمیه مصرف و طرح‌های پولی هنوز فعال نیستند.";
+$("dataInfoText").textContent=en?"Conversation history is saved in this browser and, after the cloud-history SQL migration is applied, synced to your account across devices. Local browser storage remains a fallback. Long-term memory is saved only when you explicitly request or confirm it. Usage quotas and paid plans are not active yet.":"تاریخچه گفت‌وگو روی همین دستگاه ذخیره می‌شود و پس از اجرای مهاجرت پایگاه داده، با حساب شما بین دستگاه‌ها همگام‌سازی خواهد شد. نسخه محلی نیز پشتیبان باقی می‌ماند. حافظه بلندمدت فقط با درخواست یا تأیید صریح شما ذخیره می‌شود. سهمیه مصرف و طرح‌های پولی هنوز فعال نیستند.";
 $("aiNotice").textContent=en?"AI responses may require your review and verification.":"پاسخ‌های هوش مصنوعی ممکن است نیازمند بررسی و تأیید شما باشند.";
 $("privacyNotice").textContent=en?"Your message is sent to the AI service to generate a response. Do not enter passwords, banking details or confidential information.":"برای پاسخ‌گویی، پیام شما به سرویس هوش مصنوعی ارسال می‌شود. لطفاً رمز عبور، اطلاعات بانکی یا اطلاعات محرمانه را وارد نکنید.";
 $("authTitle").textContent=en?"Login or Sign up":"ورود یا ثبت‌نام";
