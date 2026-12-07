@@ -16,10 +16,17 @@ begin;
 create table if not exists public.aura_usage_events (
   id bigint generated always as identity primary key,
   user_id uuid not null references auth.users(id) on delete cascade,
-  request_chars integer not null default 0 check (request_chars between 0 and 4000),
+  request_chars integer not null default 0 check (request_chars between 0 and 12000),
   response_chars integer not null default 0 check (response_chars between 0 and 20000),
   created_at timestamptz not null default now()
 );
+
+-- Keep the request-size constraint aligned with the backend's 12,000-character input cap.
+alter table public.aura_usage_events
+  drop constraint if exists aura_usage_events_request_chars_check;
+alter table public.aura_usage_events
+  add constraint aura_usage_events_request_chars_check
+  check (request_chars between 0 and 12000);
 
 create index if not exists aura_usage_events_user_created_idx
   on public.aura_usage_events (user_id, created_at desc);
