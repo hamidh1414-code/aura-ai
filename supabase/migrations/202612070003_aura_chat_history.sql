@@ -32,4 +32,6 @@ create policy "Users can delete their own AURA chat history"
   using (auth.uid() = user_id);
 
 grant select, insert, update, delete on public.aura_chat_history to authenticated;
+-- Allow the service role to inspect readiness and perform trusted maintenance.
+grant all privileges on public.aura_chat_history to service_role;
 revoke all on public.aura_chat_history from anon;
