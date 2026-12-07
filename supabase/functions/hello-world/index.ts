@@ -478,22 +478,36 @@ Deno.serve(async (req) => {
       { role: "user", content: command.slice(0, 12000) },
     ];
 
-    const response = await fetch(
-      "https://api.openai.com/v1/responses",
-      {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${openaiKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "gpt-6-luna",
-          input,
-          max_output_tokens: 1200,
-          store: false,
-        }),
+    // Stop waiting indefinitely for the upstream model API.
+    const controller = new AbortController();
+    const upstreamTimeout = setTimeout(() => controller.abort(), 45000);
+    let response: Response;
+    try {
+      response = await fetch(
+        "https://api.openai.com/v1/responses",
+        {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${openaiKey}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: "gpt-6-luna",
+            input,
+            max_output_tokens: 1200,
+            store: false,
+          }),
+          signal: controller.signal,
+        }
+      );
+    } catch (upstreamError) {
+      if (controller.signal.aborted) {
+        return send({ error: "پاسخ‌گویی بیش از حد طول کشید؛ لطفاً دوباره تلاش کنید." }, 504);
       }
-    );
+      throw upstreamError;
+    } finally {
+      clearTimeout(upstreamTimeout);
+    }
 
     const result = await response.json();
 
