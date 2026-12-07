@@ -1,0 +1,30 @@
+-- AURA AI usage metering (apply once in Supabase SQL Editor).
+-- Records per-account request size and response size without storing chat text.
+create table if not exists public.aura_usage_events (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  request_chars integer not null default 0 check (request_chars between 0 and 4000),
+  response_chars integer not null default 0 check (response_chars between 0 and 20000),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists aura_usage_events_user_created_idx
+  on public.aura_usage_events (user_id, created_at desc);
+
+alter table public.aura_usage_events enable row level security;
+
+drop policy if exists "Users can read their own AURA usage" on public.aura_usage_events;
+create policy "Users can read their own AURA usage"
+  on public.aura_usage_events
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "Users can insert their own AURA usage" on public.aura_usage_events;
+create policy "Users can insert their own AURA usage"
+  on public.aura_usage_events
+  for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+grant select, insert on public.aura_usage_events to authenticated;
