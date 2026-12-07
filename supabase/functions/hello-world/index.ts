@@ -445,14 +445,17 @@ Deno.serve(async (req) => {
       console.error("AURA memory read failed:", memoryReadError);
     }
 
-    const safeHistory = history.slice(-8)
+    // Keep only a short, bounded conversation context. This limits
+    // repeated prompt tokens and prevents clients from inflating API usage.
+    const safeHistory = history.slice(-6)
       .filter((item) =>
+        item &&
         ["user", "assistant"].includes(item.role) &&
         typeof item.content === "string"
       )
       .map((item) => ({
         role: item.role,
-        content: item.content.slice(0, 4000),
+        content: item.content.slice(0, 1500),
       }));
 
     const developerPrompt =
