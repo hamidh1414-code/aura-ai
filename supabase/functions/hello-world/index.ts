@@ -62,6 +62,12 @@ Deno.serve(async (req) => {
       return send({ error: "پیام خالی است." }, 400);
     }
 
+    // Enforce the same message limit on the server, not only in the UI.
+    // This protects API spend even if a client bypasses browser-side checks.
+    if (message.length > 4000) {
+      return send({ error: "حداکثر طول هر پیام ۴۰۰۰ نویسه است." }, 413);
+    }
+
     const command = message.trim();
 
     const saveNote = async (note: string) => {
