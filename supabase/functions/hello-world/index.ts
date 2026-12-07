@@ -480,6 +480,7 @@ Deno.serve(async (req) => {
 
     // Enforce an atomic per-account daily quota before incurring model API cost.
     // Until the accompanying SQL migration is applied, fail open so chat remains available.
+    let dailyQuota: { used: number; limit: number; resets_at: string } | null = null;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     if (serviceRoleKey) {
       try {
@@ -494,6 +495,13 @@ Deno.serve(async (req) => {
           console.warn("AURA daily quota is not active; apply the daily quota migration:", quotaError);
         } else {
           const quota = Array.isArray(quotaRows) ? quotaRows[0] : quotaRows;
+          if (quota && Number.isFinite(Number(quota.used)) && Number.isFinite(Number(quota.daily_limit))) {
+            dailyQuota = {
+              used: Number(quota.used),
+              limit: Number(quota.daily_limit),
+              resets_at: String(quota.resets_at || ""),
+            };
+          }
           if (quota && quota.allowed === false) {
             return send({
               error: "سهمیه آزمایشی امروز شما (۵۰ درخواست) به پایان رسیده است. پس از نیمه‌شب UTC دوباره تلاش کنید.",
@@ -590,7 +598,7 @@ Deno.serve(async (req) => {
       console.warn("AURA usage event could not be recorded:", usageError);
     }
 
-    return send({ reply });
+    return send({ reply, quota: dailyQuota });
 
   } catch (error) {
     console.error("AURA error:", error);
