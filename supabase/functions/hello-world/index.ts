@@ -531,6 +531,18 @@ Deno.serve(async (req) => {
       .map((item) => item.text)
       .join("\n");
 
+    // Record lightweight usage metadata only; never store prompts or replies.
+    // This is optional until the accompanying SQL migration is applied.
+    try {
+      await supabase.from("aura_usage_events").insert({
+        user_id: userId,
+        request_chars: command.length,
+        response_chars: reply.length,
+      });
+    } catch (usageError) {
+      console.warn("AURA usage event could not be recorded:", usageError);
+    }
+
     return send({ reply });
 
   } catch (error) {
