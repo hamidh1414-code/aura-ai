@@ -195,7 +195,7 @@ async function loadUsageReport(){
     const requestChars=rows.reduce((sum,row)=>sum+(row.request_chars||0),0);
     const responseChars=rows.reduce((sum,row)=>sum+(row.response_chars||0),0);
     $("usageStatus").textContent=rows.length
-      ? "گزارش بر اساس رویدادهای ثبت‌شده در ۷ روز اخیر است."
+      ? "گزارش بر اساس حداکثر ۵۰۰ رویداد ثبت‌شده در ۷ روز اخیر است."
       : "هنوز رویدادی برای نمایش ثبت نشده است.";
     const stats=document.createElement("p");
     stats.textContent="تعداد درخواست‌ها: "+rows.length+
