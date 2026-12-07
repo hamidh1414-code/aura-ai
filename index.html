@@ -131,9 +131,8 @@ $("newChat").onclick=()=>{
 function showSession(session){
 const nextUserId=session?.user?.id||null;
 if(nextUserId!==activeUserId){
-  if(activeUserId){
-    try{sessionStorage.removeItem(historyStorageKey(activeUserId));}catch(storageError){}
-  }
+  // Keep the previous account's tab-session history when signing out or
+  // switching accounts; each account has its own isolated storage key.
   activeUserId=nextUserId;
   history=[];
   if(activeUserId){
