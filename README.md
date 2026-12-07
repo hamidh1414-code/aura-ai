@@ -19,7 +19,7 @@ AURA AI is a multilingual AI assistant project, starting with a practical Persia
 - Recent chat history is saved in browser local storage on this device; it is not a permanent server-side archive and is not synced across devices.
 - Chat messages are sent to the AI service to generate replies.
 - AURA should not be used to submit passwords, banking credentials, or other highly confidential information.
-- Memory is saved only through an explicit user request or confirmation.
+- Memory is saved only when the user sends the explicit command `یادت بسپار: ...`.
 
 ## Current limitations
 
@@ -30,7 +30,6 @@ This is an early MVP, not a finished commercial platform. The following are not 
 - Permanent, cross-device conversation history
 - File, image, and voice input
 - External action integrations and a public developer API
-- Payments, billing, and production-grade abuse monitoring
 - Daily quota enforcement is implemented in the backend, but remains inactive until its SQL migration is applied
 
 ## Brand
@@ -63,3 +62,12 @@ Before usage events can be recorded, an administrator must apply that SQL migrat
 ## Daily trial quota setup
 
 The backend includes a 50-request-per-account daily trial quota. It checks and increments usage atomically before making an AI request, and returns HTTP 429 when the limit is reached. The backend deployment alone does not activate the quota: an administrator must apply `supabase/migrations/202612070002_aura_daily_quota.sql` in the Supabase SQL Editor. Until that migration is applied, the function deliberately fails open so chat remains available. The quota resets at 00:00 UTC. Requests that reach the quota check may count even if the upstream AI request later fails.
+
+## Database activation checklist
+
+Apply these migrations in the Supabase SQL Editor, in this order:
+
+1. `supabase/migrations/202612070001_aura_usage_events.sql` — enables privacy-preserving usage-event reporting.
+2. `supabase/migrations/202612070002_aura_daily_quota.sql` — creates the atomic daily quota counter used by the Edge Function.
+
+After running each migration, verify it completed without SQL errors. The GitHub deployment workflow publishes the Edge Function; it does not execute database migrations. Until migration 2 is applied successfully, daily limits are not enforced. Until migration 1 is applied successfully, the usage report cannot show recorded events. Never paste the service-role key into the browser or commit it to this repository.
