@@ -59,6 +59,10 @@ It creates a per-user usage-events table that stores message and reply character
 Before usage events can be recorded, an administrator must apply that SQL migration in the Supabase SQL Editor. Until then, the chat remains available and the optional usage insert is skipped safely. Do not treat these events as billing records.
 
 
+## AI model configuration
+
+The Edge Function uses `AURA_MODEL` when that environment variable is set; otherwise it defaults to `gpt-6-luna`. The default model ID is listed in the official OpenAI API model catalog. A different value should be used only if that model is enabled for the API project associated with `OPENAI_API_KEY`. ChatGPT subscription model access does not automatically grant API access.
+
 ## Daily trial quota setup
 
 The backend includes a 50-request-per-account daily trial quota. It checks and increments usage atomically before making an AI request, and returns HTTP 429 when the limit is reached. The backend deployment alone does not activate the quota: an administrator must apply `supabase/migrations/202612070002_aura_daily_quota.sql` in the Supabase SQL Editor. Until that migration is applied, the function deliberately fails open so chat remains available. The quota resets at 00:00 UTC. Requests that reach the quota check may count even if the upstream AI request later fails.
