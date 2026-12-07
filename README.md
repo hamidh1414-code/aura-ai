@@ -63,6 +63,10 @@ Before usage events can be recorded, an administrator must apply that SQL migrat
 
 The Edge Function uses `AURA_MODEL` when that environment variable is set; otherwise it defaults to `gpt-6-luna`. The default model ID is listed in the official OpenAI API model catalog. A different value should be used only if that model is enabled for the API project associated with `OPENAI_API_KEY`. ChatGPT subscription model access does not automatically grant API access.
 
+## Subscription and payment foundation
+
+Migration `202612070004_aura_subscriptions.sql` creates a read-only-for-users subscription entitlement table for `free`, `plus`, and `pro` plans. Only the Supabase service role can write subscription state. This is a database foundation, not a live payment integration: no checkout, payment provider, webhook verification, prices, or paid access activation are configured. Do not activate paid plans until a supported provider and verified server-side webhook are implemented. Apply this migration only after the earlier migrations.
+
 ## Cloud conversation history
 
 The frontend syncs the signed-in user's latest 16 messages with `aura_chat_history` using the user's Supabase session. Row-level security restricts select/insert/update/delete to `auth.uid() = user_id`. Local browser history remains as a fallback. To enable cross-device sync, apply migration `202612070003_aura_chat_history.sql` after the two earlier migrations in the Supabase SQL Editor. Until that migration is applied, chat continues to use local browser storage and reports that cloud history is unavailable. The cloud row stores message text; users should avoid sharing sensitive information in chats.
