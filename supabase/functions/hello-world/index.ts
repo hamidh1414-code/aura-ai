@@ -134,10 +134,11 @@ Deno.serve(async (req) => {
         auth: { persistSession: false, autoRefreshToken: false },
       });
       const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      const [usageResult, subscriptionsResult, quotaResult] = await Promise.all([
+      const [usageResult, subscriptionsResult, quotaResult, historyResult] = await Promise.all([
         adminDb.from("aura_usage_events").select("id", { count: "exact", head: true }).gte("created_at", since),
         adminDb.from("aura_subscriptions").select("plan_code,status").limit(500),
         adminDb.from("aura_daily_quota").select("request_count").eq("usage_date", new Date().toISOString().slice(0, 10)).limit(1000),
+        adminDb.from("aura_chat_history").select("user_id", { count: "exact", head: true }),
       ]);
       const subscriptions = subscriptionsResult.data || [];
       const quotas = quotaResult.data || [];
@@ -153,6 +154,8 @@ Deno.serve(async (req) => {
         }, {}),
         quota_available: !quotaResult.error,
         requests_today: quotaResult.error ? null : quotas.reduce((sum: number, row: {request_count: number}) => sum + Number(row.request_count || 0), 0),
+        history_available: !historyResult.error,
+        history_accounts: historyResult.error ? null : historyResult.count,
       });
     }
 
