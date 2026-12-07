@@ -524,7 +524,7 @@ Deno.serve(async (req) => {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            model: "gpt-6-luna",
+            model: Deno.env.get("AURA_MODEL") || "gpt-6-luna",
             input,
             max_output_tokens: 1200,
             store: false,
