@@ -509,7 +509,13 @@ Deno.serve(async (req) => {
       clearTimeout(upstreamTimeout);
     }
 
-    const result = await response.json();
+    let result: any;
+    try {
+      result = await response.json();
+    } catch (parseError) {
+      console.error("OpenAI returned invalid JSON:", parseError);
+      return send({ error: "پاسخ سرویس هوش مصنوعی قابل پردازش نبود." }, 502);
+    }
 
     if (!response.ok) {
       console.error("OpenAI API error:", result);
