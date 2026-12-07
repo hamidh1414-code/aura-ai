@@ -259,6 +259,13 @@ $("chatPanel").hidden=true;
 }
 });
 
+$("prompt").addEventListener("keydown",(event)=>{
+if((event.ctrlKey||event.metaKey)&&event.key==="Enter"){
+event.preventDefault();
+$("send").click();
+}
+});
+
 $("send").onclick=async()=>{
 const message=$("prompt").value.trim();
 if(!message)return;
@@ -284,7 +291,7 @@ headers:{
 },
 body:JSON.stringify({
 message:message,
-history:history
+history:history.slice(0,-1)
 })
 });
 
@@ -319,6 +326,7 @@ $("newPassword").placeholder=en?"New password (at least 6 characters)":"رمز �
 $("savePassword").textContent=en?"Save new password":"ذخیره رمز جدید";
 $("prompt").placeholder=en?"Write your message...":"پیام خود را بنویسید...";
 $("send").textContent=en?"Send message":"ارسال پیام";
+$("newChat").textContent=en?"New chat":"گفت‌وگوی جدید";
 $("logout").textContent=en?"Sign out":"خروج از حساب";
 };
 
