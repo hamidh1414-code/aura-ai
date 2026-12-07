@@ -10,7 +10,8 @@ AURA AI is a multilingual AI assistant project, starting with a practical Persia
 - AI chat through the AURA backend
 - Persian and English interface
 - User-controlled memory: explicitly save, view, replace, update, and remove saved notes
-- Recent conversation history saved in this browser on this device (not synced across devices)
+- Recent conversation history saved locally, with optional cloud sync after the database migration is applied
+- Read-only admin overview (requires the server-side administrator allowlist)
 - Responsive web interface for mobile and desktop
 
 ## Privacy and data handling
@@ -26,8 +27,8 @@ AURA AI is a multilingual AI assistant project, starting with a practical Persia
 This is an early MVP, not a finished commercial platform. The following are not yet implemented:
 
 - Payments, subscriptions, and paid usage plans
-- Admin dashboard and customer support console
-- Permanent, cross-device conversation history
+- Customer support console
+- Permanent, cross-device conversation history until the cloud-history migration is applied
 - File, image, and voice input
 - External action integrations and a public developer API
 - Daily quota enforcement is implemented in the backend, but remains inactive until its SQL migration is applied
@@ -61,11 +62,11 @@ Before usage events can be recorded, an administrator must apply that SQL migrat
 
 ## AI model configuration
 
-The Edge Function uses `AURA_MODEL` when that environment variable is set; otherwise it defaults to `gpt-6-luna`. The default model ID is listed in the official OpenAI API model catalog. A different value should be used only if that model is enabled for the API project associated with `OPENAI_API_KEY`. ChatGPT subscription model access does not automatically grant API access.
+The Edge Function uses `AURA_MODEL` when that environment variable is set; otherwise it currently defaults to `gpt-6-luna`. Verify that the selected model ID is available to the API project associated with `OPENAI_API_KEY` before production use. ChatGPT subscription model access does not automatically grant API access.
 
 ## Admin dashboard
 
-The chat UI includes an admin overview action, but the Edge Function authorizes it only when the signed-in account email exactly matches one of the comma-separated addresses in the Supabase Edge Function secret `AURA_ADMIN_EMAILS`. Set this secret to the intended administrator email address(es); never place the allowlist in frontend code. The overview reports aggregate usage and subscription counts only. It depends on the usage, daily-quota, and subscription migrations being applied. Missing tables are reported as unavailable; they do not grant access or change subscription state. The dashboard is read-only and does not process payments or activate plans.
+The chat UI includes an admin overview action, but the Edge Function authorizes it only when the signed-in account email exactly matches one of the comma-separated addresses in the Supabase Edge Function secret `AURA_ADMIN_EMAILS`. Set this secret to the intended administrator email address(es); never place the allowlist in frontend code. The overview reports aggregate usage, quota, cloud-history readiness, and subscription counts only. It depends on the database migrations being applied. Missing tables are reported as unavailable; they do not grant access or change subscription state. The dashboard is read-only and does not process payments or activate plans.
 
 ## Subscription and payment foundation
 
@@ -81,7 +82,7 @@ The backend includes a 50-request-per-account daily trial quota. It checks and i
 
 ## Database activation checklist
 
-Apply these migrations in the Supabase SQL Editor, in this exact order:
+For easier setup, a combined script is available at `supabase/SETUP_ALL.sql`. Open Supabase Dashboard → SQL Editor → New query, paste the full contents of that file, and run it once. Alternatively, apply the individual migrations below in this exact order:
 
 1. `supabase/migrations/202612070001_aura_usage_events.sql` — usage reporting.
 2. `supabase/migrations/202612070002_aura_daily_quota.sql` — daily trial quota.
