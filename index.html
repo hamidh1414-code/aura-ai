@@ -21,7 +21,13 @@ button{background:var(--green);color:white;border:0;font-weight:bold;cursor:poin
 button:disabled{opacity:.55}
 .secondary{background:#e8f1eb;color:var(--green)}
 #status,#reply{white-space:pre-wrap;line-height:2}
-#reply{background:#eff7f1;padding:15px;border-radius:12px;margin-top:15px;display:none}
+#messages{display:flex;flex-direction:column;gap:10px;margin-top:15px;max-height:55vh;overflow:auto;padding:4px}
+.message{max-width:92%;padding:12px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.9;overflow-wrap:anywhere}
+.message.user{align-self:flex-start;background:#e8f1eb;color:#173b2d;border:1px solid #d4e4d8}
+.message.assistant{align-self:flex-end;background:#eff7f1;color:#17231f;border:1px solid #dcebe0}
+.message.error{align-self:flex-end;background:#fff1f0;color:#9b2620;border:1px solid #f2d0cd}
+.chat-actions{display:flex;gap:8px}
+.chat-actions button{flex:1}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button{flex:1;min-width:120px}
 small{color:var(--muted);line-height:2}
@@ -62,7 +68,8 @@ small{color:var(--muted);line-height:2}
 <hr>
 <textarea id="prompt" rows="5" placeholder="پیام خود را بنویسید..."></textarea>
 <button id="send">ارسال پیام</button>
-<div id="reply"></div>
+<div class="chat-actions"><button id="newChat" class="secondary" type="button">گفت‌وگوی جدید</button></div>
+<div id="messages" aria-live="polite"></div>
 </section>
 
 <footer style="text-align:center;color:#8a9890;font-size:12px">
@@ -81,6 +88,30 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let history=[];
 let recoveryMode=false;
+
+function renderMessages(extra){
+  const box=$("messages");
+  box.replaceChildren();
+  for(const item of history){
+    const bubble=document.createElement("div");
+    bubble.className="message "+(item.role==="user"?"user":"assistant");
+    bubble.textContent=item.content;
+    box.appendChild(bubble);
+  }
+  if(extra){
+    const bubble=document.createElement("div");
+    bubble.className="message "+(extra.error?"error":"assistant");
+    bubble.textContent=extra.text;
+    box.appendChild(bubble);
+  }
+  box.scrollTop=box.scrollHeight;
+}
+
+$("newChat").onclick=()=>{
+  history=[];
+  renderMessages();
+  $("prompt").value="";
+};
 
 function showSession(session){
 $("authPanel").hidden=!!session;
@@ -233,8 +264,8 @@ const message=$("prompt").value.trim();
 if(!message)return;
 
 $("send").disabled=true;
-$("reply").style.display="block";
-$("reply").textContent="AURA در حال فکر کردن است...";
+history.push({role:"user",content:message});
+renderMessages({text:"AURA در حال فکر کردن است..."});
 
 try{
 const {data:{session},error:sessionError}=await db.auth.getSession();
@@ -262,17 +293,13 @@ const data=await response.json();
 if(!response.ok)throw new Error(data.error||"خطای سرور: "+response.status);
 if(!data.reply)throw new Error("پاسخی از سرور دریافت نشد.");
 
-$("reply").textContent=data.reply;
-
-history.push(
-{role:"user",content:message},
-{role:"assistant",content:data.reply}
-);
-history=history.slice(-12);
+history.push({role:"assistant",content:data.reply});
+history=history.slice(-16);
+renderMessages();
 $("prompt").value="";
 
 }catch(e){
-$("reply").textContent="خطا: "+e.message;
+renderMessages({text:"خطا: "+e.message,error:true});
 }finally{
 $("send").disabled=false;
 }
