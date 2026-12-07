@@ -282,6 +282,9 @@ if(nextUserId!==activeUserId){
   }
   renderMessages();
 }
+if(session && $("usagePanel") && !$("usagePanel").hidden){
+  loadUsageReport();
+}
 $("authPanel").hidden=!!session;
 $("chatPanel").hidden=!session;
 }
