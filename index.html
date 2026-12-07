@@ -208,42 +208,6 @@ async function loadUsageReport(){
 
 $("showUsage").onclick=loadUsageReport;
 
-
-  $("usagePanel").hidden=false;
-  $("usageStatus").textContent="در حال دریافت گزارش...";
-  $("usageStats").replaceChildren();
-  try{
-    const {data:{session},error:sessionError}=await db.auth.getSession();
-    if(sessionError)throw sessionError;
-    if(!session)throw new Error("برای مشاهده گزارش ابتدا وارد حساب شوید.");
-    const since=new Date(Date.now()-7*24*60*60*1000).toISOString();
-    const {data,error}=await db.from("aura_usage_events")
-      .select("request_chars,response_chars,created_at")
-      .eq("user_id",session.user.id)
-      .gte("created_at",since)
-      .order("created_at",{ascending:false})
-      .limit(500);
-    if(error)throw error;
-    const rows=data||[];
-    const requestChars=rows.reduce((sum,row)=>sum+(row.request_chars||0),0);
-    const responseChars=rows.reduce((sum,row)=>sum+(row.response_chars||0),0);
-    $("usageStatus").textContent=rows.length
-      ? "گزارش بر اساس رویدادهای ثبت‌شده در ۷ روز اخیر است."
-      : "هنوز رویدادی برای نمایش ثبت نشده است.";
-    const stats=document.createElement("p");
-    stats.textContent="تعداد درخواست‌ها: "+rows.length+
-      " | نویسه‌های پیام‌ها: "+requestChars+
-      " | نویسه‌های پاسخ‌ها: "+responseChars;
-    $("usageStats").appendChild(stats);
-    const note=document.createElement("small");
-    note.textContent="این گزارش تعداد نویسه‌ها را نشان می‌دهد، نه توکن یا مبلغ هزینه. در صورت خالی‌بودن گزارش، ممکن است جدول مصرف هنوز در Supabase ایجاد نشده باشد.";
-    $("usageStats").appendChild(note);
-  }catch(error){
-    $("usageStatus").textContent=error.message||
-      "گزارش مصرف در دسترس نیست. ابتدا باید جدول مصرف در Supabase ایجاد شود.";
-  }
-};
-
 $("newChat").onclick=()=>{
   history=[];
   if(activeUserId){
