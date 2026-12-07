@@ -26,7 +26,7 @@ button:disabled{opacity:.55}
 .message.user{align-self:flex-start;background:#e8f1eb;color:#173b2d;border:1px solid #d4e4d8}
 .message.assistant{align-self:flex-end;background:#eff7f1;color:#17231f;border:1px solid #dcebe0}
 .message.error{align-self:flex-end;background:#fff1f0;color:#9b2620;border:1px solid #f2d0cd}
-.chat-actions{display:flex;gap:8px}
+.composer-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 4px}\n.chat-actions{display:flex;gap:8px}
 .chat-actions button{flex:1}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button{flex:1;min-width:120px}
@@ -66,7 +66,8 @@ small{color:var(--muted);line-height:2}
 <p id="welcome">به AURA AI خوش آمدید.</p>
 <button id="logout" class="secondary">خروج از حساب</button>
 <hr>
-<textarea id="prompt" rows="5" placeholder="پیام خود را بنویسید..."></textarea>
+<textarea id="prompt" rows="5" maxlength="4000" placeholder="پیام خود را بنویسید..."></textarea>
+<div class="composer-meta"><small id="charCount" aria-live="polite">۰ / ۴۰۰۰</small><small>برای ارسال سریع در رایانه: Ctrl + Enter</small></div>
 <button id="send">ارسال پیام</button>
 <div class="chat-actions"><button id="newChat" class="secondary" type="button">گفت‌وگوی جدید</button></div>
 <div id="messages" aria-live="polite"></div>
@@ -295,6 +296,15 @@ $("chatPanel").hidden=true;
 }
 });
 
+function updateCharacterCount(){
+const count=$("prompt").value.length;
+$("charCount").textContent=$("lang").value==="en"
+  ? count+" / 4000"
+  : new Intl.NumberFormat("fa-IR").format(count)+" / ۴۰۰۰";
+}
+$("prompt").addEventListener("input",updateCharacterCount);
+updateCharacterCount();
+
 $("prompt").addEventListener("keydown",(event)=>{
 if((event.ctrlKey||event.metaKey)&&event.key==="Enter"){
 event.preventDefault();
@@ -363,6 +373,7 @@ $("savePassword").textContent=en?"Save new password":"ذخیره رمز جدید
 $("prompt").placeholder=en?"Write your message...":"پیام خود را بنویسید...";
 $("send").textContent=en?"Send message":"ارسال پیام";
 $("newChat").textContent=en?"New chat":"گفت‌وگوی جدید";
+updateCharacterCount();
 $("logout").textContent=en?"Sign out":"خروج از حساب";
 };
 
