@@ -3,6 +3,9 @@
 -- Safe to re-run: tables/indexes use IF NOT EXISTS and policies/functions are replaced.
 -- Includes usage metering, daily quota, cloud chat history, and subscription records.
 -- Does NOT configure payment processing or activate paid subscriptions.
+-- The transaction makes the bundle all-or-nothing: any SQL error rolls back every change.
+
+begin;
 
 -- ============================================================
 -- supabase/migrations/202612070001_aura_usage_events.sql
@@ -173,3 +176,6 @@ create policy "Users can read their own AURA subscription"
 revoke all on public.aura_subscriptions from anon, authenticated;
 grant select on public.aura_subscriptions to authenticated;
 grant all on public.aura_subscriptions to service_role;
+
+
+commit;
