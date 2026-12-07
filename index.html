@@ -300,6 +300,25 @@ async function loadAdminOverview(){
       item.textContent=label+": "+(value===null||value===undefined?"در دسترس نیست":value);
       $("adminStats").appendChild(item);
     }
+    const healthTitle=document.createElement("p");
+    healthTitle.textContent="وضعیت فعال‌سازی پایگاه داده:";
+    $("adminStats").appendChild(healthTitle);
+    const healthItems=[
+      ["گزارش مصرف",data.usage_available],
+      ["سهمیه روزانه",data.quota_available],
+      ["تاریخچه ابری",data.history_available],
+      ["اشتراک‌ها",data.subscriptions_available]
+    ];
+    for(const [label,available] of healthItems){
+      const item=document.createElement("p");
+      item.textContent=label+": "+(available?"فعال":"نیازمند اجرای فایل SQL");
+      $("adminStats").appendChild(item);
+    }
+    if(data.history_available){
+      const historyCount=document.createElement("p");
+      historyCount.textContent="حساب‌های دارای تاریخچه ابری: "+(data.history_accounts??0);
+      $("adminStats").appendChild(historyCount);
+    }
     const title=document.createElement("p");
     title.textContent="وضعیت اشتراک‌ها:";
     $("adminStats").appendChild(title);
