@@ -30,3 +30,6 @@ create policy "Users can read their own AURA usage"
 drop policy if exists "Users can insert their own AURA usage" on public.aura_usage_events;
 revoke insert on public.aura_usage_events from anon, authenticated;
 grant select on public.aura_usage_events to authenticated;
+-- The Edge Function uses the service role for private metering and admin reports.
+grant all privileges on public.aura_usage_events to service_role;
+grant usage, select on sequence public.aura_usage_events_id_seq to service_role;
