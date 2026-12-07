@@ -362,16 +362,25 @@ Deno.serve(async (req) => {
     }
 
     // Load only this user's memories.
-    const { data: memoryData, error: memoryError } = await supabase
-      .from("aura_memories")
-      .select("memory_value")
-      .eq("user_id", userId)
-      .eq("memory_key", "user_notes")
-      .maybeSingle();
+    // Memory is optional: a missing table or restrictive RLS must not
+    // prevent the core assistant from answering ordinary chat messages.
+    let savedMemory = "";
+    try {
+      const { data: memoryData, error: memoryError } = await supabase
+        .from("aura_memories")
+        .select("memory_value")
+        .eq("user_id", userId)
+        .eq("memory_key", "user_notes")
+        .maybeSingle();
 
-    if (memoryError) throw memoryError;
-
-    const savedMemory = memoryData?.memory_value || "";
+      if (memoryError) {
+        console.error("AURA memory read unavailable:", memoryError);
+      } else {
+        savedMemory = memoryData?.memory_value || "";
+      }
+    } catch (memoryReadError) {
+      console.error("AURA memory read failed:", memoryReadError);
+    }
 
     const safeHistory = history.slice(-8)
       .filter((item) =>
