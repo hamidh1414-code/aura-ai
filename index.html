@@ -145,6 +145,53 @@ function historyStorageKey(userId){
   return "aura_chat_history_"+userId;
 }
 
+async function loadCloudHistory(userId){
+  try{
+    const {data,error}=await db.from("aura_chat_history")
+      .select("messages")
+      .eq("user_id",userId)
+      .maybeSingle();
+    if(error)throw error;
+    if(activeUserId!==userId)return;
+    if(data&&Array.isArray(data.messages)){
+      const valid=data.messages.filter(item=>
+        item&&["user","assistant"].includes(item.role)&&typeof item.content==="string"
+      ).slice(-16);
+      history=valid;
+      renderMessages();
+      try{localStorage.setItem(historyStorageKey(userId),JSON.stringify(history));}catch(storageError){}
+    }else if(history.length){
+      await saveCloudHistory(userId);
+    }
+  }catch(error){
+    console.warn("AURA cloud history could not be loaded:",error);
+    if(activeUserId===userId){
+      $("status").textContent="تاریخچه ابری هنوز فعال نیست؛ گفتگوها فعلاً روی همین دستگاه ذخیره می‌شوند.";
+    }
+  }
+}
+
+async function saveCloudHistory(userId){
+  if(!userId||activeUserId!==userId)return;
+  try{
+    const {error}=await db.from("aura_chat_history").upsert({
+      user_id:userId,
+      messages:history.slice(-16),
+      updated_at:new Date().toISOString()
+    },{onConflict:"user_id"});
+    if(error)throw error;
+  }catch(error){
+    console.warn("AURA cloud history could not be saved:",error);
+    $("status").textContent="ذخیره ابری گفتگو انجام نشد؛ نسخه محلی حفظ شده است.";
+  }
+}
+
+async function clearCloudHistory(userId){
+  if(!userId)return;
+  const {error}=await db.from("aura_chat_history").delete().eq("user_id",userId);
+  if(error)console.warn("AURA cloud history could not be cleared:",error);
+}
+
 function renderMessages(extra){
   if(activeUserId){
     try{
@@ -214,9 +261,11 @@ async function loadUsageReport(){
 $("showUsage").onclick=loadUsageReport;
 
 $("newChat").onclick=()=>{
+  const userId=activeUserId;
   history=[];
-  if(activeUserId){
-    try{localStorage.removeItem(historyStorageKey(activeUserId));}catch(storageError){}
+  if(userId){
+    try{localStorage.removeItem(historyStorageKey(userId));}catch(storageError){}
+    clearCloudHistory(userId);
   }
   renderMessages();
   $("prompt").value="";
@@ -250,6 +299,7 @@ if(nextUserId!==activeUserId){
     }
   }
   renderMessages();
+  if(activeUserId)loadCloudHistory(activeUserId);
 }
 if(session && $("usagePanel") && !$("usagePanel").hidden){
   loadUsageReport();
@@ -462,6 +512,7 @@ if(!data.reply)throw new Error("پاسخی از سرور دریافت نشد.");
 history.push({role:"assistant",content:data.reply});
 history=history.slice(-16);
 renderMessages();
+await saveCloudHistory(session.user.id);
 if(data.quota && Number.isFinite(Number(data.quota.used)) && Number.isFinite(Number(data.quota.limit))){
 const quotaText=$( "lang" ).value==="en"
 ? `Today's usage: ${data.quota.used}/${data.quota.limit} requests`
