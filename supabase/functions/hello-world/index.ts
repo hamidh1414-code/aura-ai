@@ -35,6 +35,13 @@ Deno.serve(async (req) => {
       return send({ error: "تنظیمات یا ورود کاربر کامل نیست." }, 401);
     }
 
+    // Reject oversized request bodies before parsing them.
+    // The client normally sends at most eight short history entries.
+    const contentLength = Number(req.headers.get("content-length") || 0);
+    if (contentLength > 65536) {
+      return send({ error: "حجم درخواست بیش از حد مجاز است." }, 413);
+    }
+
     const token = authorization.replace(/^Bearer\s+/i, "");
 
     const supabase = createClient(supabaseUrl, publicKey, {
