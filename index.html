@@ -110,12 +110,12 @@ small{color:var(--muted);line-height:2}
 <button id="showAdmin" class="secondary" type="button" hidden>پنل مدیریت</button>
 </div>
 <section id="adminPanel" class="data-info" hidden aria-live="polite">
-<strong>پنل مدیریت AURA</strong>
+<strong id="adminTitle">پنل مدیریت AURA</strong>
 <p id="adminStatus">برای مشاهده آمار، پنل را باز کنید.</p>
 <div id="adminStats"></div>
 </section>
 <section id="usagePanel" class="data-info" hidden aria-live="polite">
-<strong>گزارش مصرف ۷ روز اخیر</strong>
+<strong id="usageTitle">گزارش مصرف ۷ روز اخیر</strong>
 <p id="usageStatus">برای دریافت گزارش، دکمه را بزنید.</p>
 <div id="usageStats"></div>
 </section>
@@ -252,15 +252,17 @@ async function loadUsageReport(){
     const requestChars=rows.reduce((sum,row)=>sum+(row.request_chars||0),0);
     const responseChars=rows.reduce((sum,row)=>sum+(row.response_chars||0),0);
     $("usageStatus").textContent=rows.length
-      ? "گزارش بر اساس حداکثر ۵۰۰ رویداد ثبت‌شده در ۷ روز اخیر است."
-      : "هنوز رویدادی برای نمایش ثبت نشده است.";
+      ? ($("lang").value==="en"?"Report includes up to 500 recorded events from the last 7 days.":"گزارش بر اساس حداکثر ۵۰۰ رویداد ثبت‌شده در ۷ روز اخیر است.")
+      : ($("lang").value==="en"?"No usage events have been recorded yet.":"هنوز رویدادی برای نمایش ثبت نشده است.");
     const stats=document.createElement("p");
-    stats.textContent="تعداد درخواست‌ها: "+rows.length+
-      " | نویسه‌های پیام‌ها: "+requestChars+
-      " | نویسه‌های پاسخ‌ها: "+responseChars;
+    stats.textContent=$("lang").value==="en"
+      ? "Requests: "+rows.length+" | Message characters: "+requestChars+" | Response characters: "+responseChars
+      : "تعداد درخواست‌ها: "+rows.length+" | نویسه‌های پیام‌ها: "+requestChars+" | نویسه‌های پاسخ‌ها: "+responseChars;
     $("usageStats").appendChild(stats);
     const note=document.createElement("small");
-    note.textContent="این گزارش فقط تعداد نویسه‌ها را نشان می‌دهد، نه توکن یا هزینه مالی. اطلاعات گفت‌وگو در این جدول ذخیره نمی‌شود.";
+    note.textContent=$("lang").value==="en"
+      ? "This report shows character counts, not tokens or financial cost. Chat content is not stored in this table."
+      : "این گزارش فقط تعداد نویسه‌ها را نشان می‌دهد، نه توکن یا هزینه مالی. اطلاعات گفت‌وگو در این جدول ذخیره نمی‌شود.";
     $("usageStats").appendChild(note);
   }catch(error){
     $("usageStatus").textContent=error.message||
@@ -335,9 +337,9 @@ async function loadAdminOverview(){
         $("adminStats").appendChild(item);
       }
     }
-    $("adminStatus").textContent="آمار مدیریتی حساب‌های AURA";
+    $("adminStatus").textContent=$("lang").value==="en"?"AURA account administration metrics":"آمار مدیریتی حساب‌های AURA";
   }catch(error){
-    $("adminStatus").textContent="خطا: "+error.message;
+    $("adminStatus").textContent=($("lang").value==="en"?"Error: ":"خطا: ")+error.message;
   }finally{
     $("showAdmin").disabled=false;
   }
@@ -654,7 +656,14 @@ $("prompt").placeholder=en?"Write your message...":"پیام خود را بنو�
 $("send").textContent=en?"Send message":"ارسال پیام";
 $("newChat").textContent=en?"New chat":"گفت‌وگوی جدید";
 $("showUsage").textContent=en?"Usage report":"گزارش مصرف";
+$("showAdmin").textContent=en?"Admin panel":"پنل مدیریت";
+$("usageTitle").textContent=en?"Usage report · last 7 days":"گزارش مصرف ۷ روز اخیر";
+$("adminTitle").textContent=en?"AURA Admin Panel":"پنل مدیریت AURA";
+$("adminStatus").textContent=en?"Open the panel to view admin metrics.":"برای مشاهده آمار، پنل را باز کنید.";
 $("usageStatus").textContent=en?"Press the button to load your report.":"برای دریافت گزارش، دکمه را بزنید.";
+$("adminStats").replaceChildren();
+$("usageStats").replaceChildren();
+$("adminPanel").querySelector("strong").textContent=en?"AURA Admin Panel":"پنل مدیریت AURA";
 updateCharacterCount();
 $("logout").textContent=en?"Sign out":"خروج از حساب";
 };
