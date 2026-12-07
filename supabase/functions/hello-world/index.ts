@@ -117,6 +117,45 @@ Deno.serve(async (req) => {
     } catch {
       return send({ error: "ساختار درخواست معتبر نیست." }, 400);
     }
+    // Admin overview is protected by a server-side email allowlist.
+    // Configure AURA_ADMIN_EMAILS as a comma-separated Supabase secret.
+    if (body.action === "admin_overview") {
+      const adminEmails = (Deno.env.get("AURA_ADMIN_EMAILS") || "")
+        .split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+      const userEmail = (authData.user.email || "").toLowerCase();
+      if (!userEmail || !adminEmails.includes(userEmail)) {
+        return send({ error: "دسترسی مدیریت برای این حساب فعال نیست." }, 403);
+      }
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceRoleKey) {
+        return send({ error: "کلید دسترسی مدیریتی سرور تنظیم نشده است." }, 503);
+      }
+      const adminDb = createClient(supabaseUrl, serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const [usageResult, subscriptionsResult, quotaResult] = await Promise.all([
+        adminDb.from("aura_usage_events").select("id", { count: "exact", head: true }).gte("created_at", since),
+        adminDb.from("aura_subscriptions").select("plan_code,status").limit(500),
+        adminDb.from("aura_daily_quota").select("request_count").eq("usage_date", new Date().toISOString().slice(0, 10)).limit(1000),
+      ]);
+      const subscriptions = subscriptionsResult.data || [];
+      const quotas = quotaResult.data || [];
+      return send({
+        generated_at: new Date().toISOString(),
+        usage_7d: usageResult.error ? null : usageResult.count,
+        usage_available: !usageResult.error,
+        subscriptions_available: !subscriptionsResult.error,
+        subscription_counts: subscriptions.reduce((counts: Record<string, number>, row: {plan_code: string; status: string}) => {
+          const key = row.plan_code + ":" + row.status;
+          counts[key] = (counts[key] || 0) + 1;
+          return counts;
+        }, {}),
+        quota_available: !quotaResult.error,
+        requests_today: quotaResult.error ? null : quotas.reduce((sum: number, row: {request_count: number}) => sum + Number(row.request_count || 0), 0),
+      });
+    }
+
     const message = body.message;
 
     if (typeof message !== "string" || !message.trim()) {
