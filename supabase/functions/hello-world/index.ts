@@ -478,6 +478,40 @@ Deno.serve(async (req) => {
       { role: "user", content: command.slice(0, 12000) },
     ];
 
+    // Enforce an atomic per-account daily quota before incurring model API cost.
+    // Until the accompanying SQL migration is applied, fail open so chat remains available.
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (serviceRoleKey) {
+      try {
+        const quotaAdmin = createClient(supabaseUrl, serviceRoleKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const { data: quotaRows, error: quotaError } = await quotaAdmin.rpc(
+          "consume_aura_daily_quota",
+          { p_user_id: userId, p_daily_limit: 50 },
+        );
+        if (quotaError) {
+          console.warn("AURA daily quota is not active; apply the daily quota migration:", quotaError);
+        } else {
+          const quota = Array.isArray(quotaRows) ? quotaRows[0] : quotaRows;
+          if (quota && quota.allowed === false) {
+            return send({
+              error: "سهمیه آزمایشی امروز شما (۵۰ درخواست) به پایان رسیده است. پس از نیمه‌شب UTC دوباره تلاش کنید.",
+              quota: {
+                used: quota.used,
+                limit: quota.daily_limit,
+                resets_at: quota.resets_at,
+              },
+            }, 429);
+          }
+        }
+      } catch (quotaCheckError) {
+        console.warn("AURA daily quota check unavailable:", quotaCheckError);
+      }
+    } else {
+      console.warn("AURA daily quota unavailable: SUPABASE_SERVICE_ROLE_KEY is not configured.");
+    }
+
     // Stop waiting indefinitely for the upstream model API.
     const controller = new AbortController();
     const upstreamTimeout = setTimeout(() => controller.abort(), 45000);
