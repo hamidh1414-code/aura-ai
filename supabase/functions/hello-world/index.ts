@@ -36,6 +36,8 @@ Deno.serve(async (req) => {
   const headers = {
     ...corsHeaders,
     "Content-Type": "application/json",
+    "Cache-Control": "no-store, private",
+    "X-Content-Type-Options": "nosniff",
   };
 
   const send = (body: object, status = 200) =>
