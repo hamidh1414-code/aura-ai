@@ -43,6 +43,9 @@ create policy "Users can read their own AURA usage"
 drop policy if exists "Users can insert their own AURA usage" on public.aura_usage_events;
 revoke insert on public.aura_usage_events from anon, authenticated;
 grant select on public.aura_usage_events to authenticated;
+-- The Edge Function uses the service role for private metering and admin reports.
+grant all privileges on public.aura_usage_events to service_role;
+grant usage, select on sequence public.aura_usage_events_id_seq to service_role;
 
 
 -- ============================================================
@@ -144,6 +147,8 @@ create policy "Users can delete their own AURA chat history"
   using (auth.uid() = user_id);
 
 grant select, insert, update, delete on public.aura_chat_history to authenticated;
+-- Allow the service role to inspect readiness and perform trusted maintenance.
+grant all privileges on public.aura_chat_history to service_role;
 revoke all on public.aura_chat_history from anon;
 
 
