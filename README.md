@@ -63,6 +63,10 @@ Before usage events can be recorded, an administrator must apply that SQL migrat
 
 The Edge Function uses `AURA_MODEL` when that environment variable is set; otherwise it defaults to `gpt-6-luna`. The default model ID is listed in the official OpenAI API model catalog. A different value should be used only if that model is enabled for the API project associated with `OPENAI_API_KEY`. ChatGPT subscription model access does not automatically grant API access.
 
+## Admin dashboard
+
+The chat UI includes an admin overview action, but the Edge Function authorizes it only when the signed-in account email exactly matches one of the comma-separated addresses in the Supabase Edge Function secret `AURA_ADMIN_EMAILS`. Set this secret to the intended administrator email address(es); never place the allowlist in frontend code. The overview reports aggregate usage and subscription counts only. It depends on the usage, daily-quota, and subscription migrations being applied. Missing tables are reported as unavailable; they do not grant access or change subscription state. The dashboard is read-only and does not process payments or activate plans.
+
 ## Subscription and payment foundation
 
 Migration `202612070004_aura_subscriptions.sql` creates a read-only-for-users subscription entitlement table for `free`, `plus`, and `pro` plans. Only the Supabase service role can write subscription state. This is a database foundation, not a live payment integration: no checkout, payment provider, webhook verification, prices, or paid access activation are configured. Do not activate paid plans until a supported provider and verified server-side webhook are implemented. Apply this migration only after the earlier migrations.
