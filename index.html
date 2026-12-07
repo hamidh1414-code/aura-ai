@@ -452,6 +452,12 @@ if(!data.reply)throw new Error("پاسخی از سرور دریافت نشد.");
 history.push({role:"assistant",content:data.reply});
 history=history.slice(-16);
 renderMessages();
+if(data.quota && Number.isFinite(Number(data.quota.used)) && Number.isFinite(Number(data.quota.limit))){
+const quotaText=$( "lang" ).value==="en"
+? `Today's usage: ${data.quota.used}/${data.quota.limit} requests`
+: `مصرف امروز: ${data.quota.used} از ${data.quota.limit} درخواست`;
+renderMessages({text:quotaText,notice:true});
+}
 $("prompt").value="";
 
 }catch(e){
