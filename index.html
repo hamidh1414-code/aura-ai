@@ -185,7 +185,12 @@ async function loadUsageReport(){
       .gte("created_at",since)
       .order("created_at",{ascending:false})
       .limit(500);
-    if(error)throw error;
+    if(error){
+      if(error.code==="42P01"||error.code==="PGRST205"){
+        throw new Error("جدول گزارش مصرف هنوز در پایگاه داده ایجاد نشده است.");
+      }
+      throw error;
+    }
     const rows=data||[];
     const requestChars=rows.reduce((sum,row)=>sum+(row.request_chars||0),0);
     const responseChars=rows.reduce((sum,row)=>sum+(row.response_chars||0),0);
@@ -198,7 +203,7 @@ async function loadUsageReport(){
       " | نویسه‌های پاسخ‌ها: "+responseChars;
     $("usageStats").appendChild(stats);
     const note=document.createElement("small");
-    note.textContent="این گزارش تعداد نویسه‌ها را نشان می‌دهد، نه توکن یا مبلغ هزینه. اگر جدول مصرف ایجاد نشده باشد، گزارش در دسترس نیست.";
+    note.textContent="این گزارش فقط تعداد نویسه‌ها را نشان می‌دهد، نه توکن یا هزینه مالی. اطلاعات گفت‌وگو در این جدول ذخیره نمی‌شود.";
     $("usageStats").appendChild(note);
   }catch(error){
     $("usageStatus").textContent=error.message||
