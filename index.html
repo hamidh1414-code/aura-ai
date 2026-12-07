@@ -87,9 +87,21 @@ const $=id=>document.getElementById(id);
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
 let history=[];
+let activeUserId=null;
 let recoveryMode=false;
 
+function historyStorageKey(userId){
+  return "aura_chat_history_"+userId;
+}
+
 function renderMessages(extra){
+  if(activeUserId){
+    try{
+      sessionStorage.setItem(historyStorageKey(activeUserId),JSON.stringify(history.slice(-16)));
+    }catch(storageError){
+      console.warn("AURA session history could not be saved:",storageError);
+    }
+  }
   const box=$("messages");
   box.replaceChildren();
   for(const item of history){
@@ -109,11 +121,36 @@ function renderMessages(extra){
 
 $("newChat").onclick=()=>{
   history=[];
+  if(activeUserId){
+    try{sessionStorage.removeItem(historyStorageKey(activeUserId));}catch(storageError){}
+  }
   renderMessages();
   $("prompt").value="";
 };
 
 function showSession(session){
+const nextUserId=session?.user?.id||null;
+if(nextUserId!==activeUserId){
+  if(activeUserId){
+    try{sessionStorage.removeItem(historyStorageKey(activeUserId));}catch(storageError){}
+  }
+  activeUserId=nextUserId;
+  history=[];
+  if(activeUserId){
+    try{
+      const saved=sessionStorage.getItem(historyStorageKey(activeUserId));
+      const parsed=saved?JSON.parse(saved):[];
+      if(Array.isArray(parsed)){
+        history=parsed.filter(item=>
+          item&&["user","assistant"].includes(item.role)&&typeof item.content==="string"
+        ).slice(-16);
+      }
+    }catch(storageError){
+      history=[];
+    }
+  }
+  renderMessages();
+}
 $("authPanel").hidden=!!session;
 $("chatPanel").hidden=!session;
 }
