@@ -30,7 +30,8 @@ This is an early MVP, not a finished commercial platform. The following are not 
 - Permanent, cross-device conversation history
 - File, image, and voice input
 - External action integrations and a public developer API
-- Enforced per-account usage quotas, billing, and production-grade abuse monitoring
+- Payments, billing, and production-grade abuse monitoring
+- Daily quota enforcement is implemented in the backend, but remains inactive until its SQL migration is applied
 
 ## Brand
 
@@ -57,3 +58,8 @@ A migration is provided at `supabase/migrations/202612070001_aura_usage_events.s
 It creates a per-user usage-events table that stores message and reply character counts only; it does not store chat content, calculate exact model tokens, enforce quotas, or charge users.
 
 Before usage events can be recorded, an administrator must apply that SQL migration in the Supabase SQL Editor. Until then, the chat remains available and the optional usage insert is skipped safely. Do not treat these events as billing records.
+
+
+## Daily trial quota setup
+
+The backend includes a 50-request-per-account daily trial quota. It checks and increments usage atomically before making an AI request, and returns HTTP 429 when the limit is reached. The backend deployment alone does not activate the quota: an administrator must apply `supabase/migrations/202612070002_aura_daily_quota.sql` in the Supabase SQL Editor. Until that migration is applied, the function deliberately fails open so chat remains available. The quota resets at 00:00 UTC. Requests that reach the quota check may count even if the upstream AI request later fails.
