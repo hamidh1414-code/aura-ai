@@ -62,7 +62,39 @@ Deno.serve(async (req) => {
     }
 
     const userId = authData.user.id;
-    const body = await req.json();
+
+    // Enforce the body limit while streaming so missing or false
+    // Content-Length headers cannot bypass the request-size guard.
+    const reader = req.body?.getReader();
+    if (!reader) {
+      return send({ error: "بدنه درخواست خالی است." }, 400);
+    }
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > 65536) {
+        await reader.cancel();
+        return send({ error: "حجم درخواست بیش از حد مجاز است." }, 413);
+      }
+      chunks.push(value);
+    }
+    const bodyText = new TextDecoder().decode(
+      chunks.reduce((all, chunk) => {
+        const merged = new Uint8Array(all.length + chunk.length);
+        merged.set(all);
+        merged.set(chunk, all.length);
+        return merged;
+      }, new Uint8Array())
+    );
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(bodyText);
+    } catch {
+      return send({ error: "ساختار درخواست معتبر نیست." }, 400);
+    }
     const message = body.message;
 
     if (typeof message !== "string" || !message.trim()) {
