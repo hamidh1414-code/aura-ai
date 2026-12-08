@@ -59,6 +59,7 @@ button:disabled{opacity:.55}
 #voiceControls{display:flex!important;visibility:visible!important;gap:8px;margin:8px 0}
 #voiceControls button{display:block!important;min-height:48px;margin:4px 0}
 #voiceStatus{display:block;min-height:24px}
+#realtimeControls button{min-height:52px}#realtimeStatus{display:block;min-height:24px;color:var(--green);font-weight:bold}
 small{color:var(--muted);line-height:2}
 [hidden]{display:none!important}
 </style>
@@ -117,6 +118,11 @@ small{color:var(--muted);line-height:2}
 <p id="welcome">به AURA AI خوش آمدید.</p>
 <section id="voiceBox" aria-label="کنترل‌های صوتی">
 <strong id="voiceTitle">🎧 دستیار صوتی AURA</strong>
+<div class="row" id="realtimeControls">
+<button id="startRealtime" type="button">🎙️ شروع مکالمه زنده</button>
+<button id="stopRealtime" class="secondary" type="button" disabled>⏹ پایان مکالمه زنده</button>
+</div>
+<small id="realtimeStatus" aria-live="polite">برای گفت‌وگوی صوتی زنده، شروع را بزنید و اجازه میکروفون بدهید.</small>
 <p id="voiceDescription">برای تبدیل گفتار به متن، میکروفون را بزنید؛ پاسخ آخر را هم می‌توانید با صدا بشنوید.</p>
 <div class="row" id="voiceControls">
 <button id="voiceInput" type="button">🎙️ صحبت کن</button>
@@ -653,6 +659,96 @@ $("stopVoice").onclick=()=>{
  if("speechSynthesis" in window)window.speechSynthesis.cancel();
  setVoiceStatus("ready");
 };
+
+// OpenAI Realtime WebRTC voice conversation.
+let realtimePeer=null;
+let realtimeStream=null;
+let realtimeChannel=null;
+let realtimeAudio=null;
+let realtimeStarting=false;
+function setRealtimeStatus(message){$("realtimeStatus").textContent=message;}
+async function stopRealtime(){
+  if(realtimeChannel){try{realtimeChannel.close();}catch(e){} realtimeChannel=null;}
+  if(realtimePeer){try{realtimePeer.close();}catch(e){} realtimePeer=null;}
+  if(realtimeStream){realtimeStream.getTracks().forEach(track=>track.stop());realtimeStream=null;}
+  if(realtimeAudio){realtimeAudio.pause();realtimeAudio.srcObject=null;realtimeAudio.remove();realtimeAudio=null;}
+  $("startRealtime").disabled=false;
+  $("stopRealtime").disabled=true;
+  realtimeStarting=false;
+  setRealtimeStatus("مکالمه زنده پایان یافت.");
+}
+async function startRealtime(){
+  if(realtimeStarting||realtimePeer)return;
+  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){
+    setRealtimeStatus("مرورگر یا اتصال امن HTTPS از مکالمه زنده پشتیبانی نمی‌کند.");return;
+  }
+  realtimeStarting=true;
+  $("startRealtime").disabled=true;
+  setRealtimeStatus("در حال اتصال به دستیار صوتی...");
+  try{
+    const {data:{session},error:authError}=await db.auth.getSession();
+    if(authError)throw authError;
+    if(!session)throw new Error("ابتدا وارد حساب AURA شوید.");
+    const tokenResponse=await fetch(SUPABASE_URL+"/functions/v1/"+FUNCTION_NAME,{
+      method:"POST",
+      headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},
+      body:JSON.stringify({action:"create_realtime_session"})
+    });
+    const tokenData=await tokenResponse.json();
+    if(!tokenResponse.ok||!tokenData.token)throw new Error(tokenData.error||"دریافت کلید موقت صوتی ناموفق بود.");
+    realtimeStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    realtimePeer=new RTCPeerConnection();
+    realtimeAudio=document.createElement("audio");
+    realtimeAudio.autoplay=true;
+    realtimeAudio.playsInline=true;
+    realtimeAudio.style.display="none";
+    document.body.appendChild(realtimeAudio);
+    realtimePeer.ontrack=event=>{
+      realtimeAudio.srcObject=event.streams[0];
+      realtimeAudio.play().catch(()=>setRealtimeStatus("برای شنیدن پاسخ، صدای رسانه گوشی را فعال کنید."));
+    };
+    realtimeStream.getTracks().forEach(track=>realtimePeer.addTrack(track,realtimeStream));
+    realtimeChannel=realtimePeer.createDataChannel("oai-events");
+    realtimeChannel.onopen=()=>setRealtimeStatus("🟢 متصل هستید؛ صحبت کنید. AURA پاسخ را با صدا می‌دهد.");
+    realtimeChannel.onmessage=event=>{
+      try{
+        const data=JSON.parse(event.data);
+        if(data.type==="error")setRealtimeStatus("خطای صوتی: "+(data.error?.message||"نامشخص"));
+        if(data.type==="input_audio_buffer.speech_started")setRealtimeStatus("در حال شنیدن...");
+        if(data.type==="response.audio.started")setRealtimeStatus("AURA در حال پاسخ‌گویی...");
+        if(data.type==="response.done")setRealtimeStatus("🟢 آماده شنیدن؛ صحبت کنید.");
+        if(data.type==="conversation.item.input_audio_transcription.completed"&&data.transcript){
+          history.push({role:"user",content:data.transcript});
+          renderMessages();
+          if(activeUserId)saveCloudHistory(activeUserId);
+        }
+        if(data.type==="response.output_audio_transcript.done"&&data.transcript){
+          history.push({role:"assistant",content:data.transcript});
+          renderMessages();
+          if(activeUserId)saveCloudHistory(activeUserId);
+        }
+      }catch(e){}
+    };
+    const offer=await realtimePeer.createOffer();
+    await realtimePeer.setLocalDescription(offer);
+    const sdpResponse=await fetch("https://api.openai.com/v1/realtime/calls",{
+      method:"POST",
+      headers:{"Authorization":"Bearer "+tokenData.token,"Content-Type":"application/sdp"},
+      body:offer.sdp
+    });
+    if(!sdpResponse.ok)throw new Error("اتصال صوتی برقرار نشد: "+(await sdpResponse.text()).slice(0,250));
+    const answerSdp=await sdpResponse.text();
+    await realtimePeer.setRemoteDescription({type:"answer",sdp:answerSdp});
+    $("stopRealtime").disabled=false;
+    realtimeStarting=false;
+  }catch(error){
+    await stopRealtime();
+    setRealtimeStatus("اتصال ناموفق: "+(error.message||"خطای ناشناخته"));
+  }
+}
+$("startRealtime").onclick=startRealtime;
+$("stopRealtime").onclick=stopRealtime;
+window.addEventListener("pagehide",()=>{if(realtimePeer)stopRealtime();});
 
 $("prompt").addEventListener("input",updateCharacterCount);
 updateCharacterCount();
