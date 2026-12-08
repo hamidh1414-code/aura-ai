@@ -631,6 +631,7 @@ $("send").click();
 
 $("send").onclick=async()=>{
 const message=$("prompt").value.trim();
+if($("imageInput").files&&$("imageInput").files.length){const labels=imageUiText[currentLanguage]||imageUiText.en;$("imageHint").textContent=labels[4];return;}
 if(!message)return;
 if(historySyncing){
   $("status").textContent="در حال همگام‌سازی تاریخچه؛ چند لحظه دیگر دوباره ارسال کنید.";
@@ -747,19 +748,19 @@ ur:"اطلاع: AURA AI فی الحال آزمائشی ورژن ہے۔ API کر�
 ru:"Уведомление: AURA AI сейчас находится в тестовой версии. Ответы ИИ могут быть недоступны из-за отсутствия средств на API. Загрузка/редактирование изображений и онлайн-оплата не активны."
 };
 const imageUiText={
-fa:["＋ افزودن عکس","انتخاب عکس فقط پیش‌نمایش محلی است؛ هنوز برای هوش مصنوعی ارسال نمی‌شود.","حذف عکس","عکس فقط به‌صورت محلی پیش‌نمایش داده می‌شود و به سرور ارسال نمی‌شود."],
-en:["＋ Add image","Local preview only; the image is not sent to the AI yet.","Remove image","This image is previewed locally only and is not sent to the server."],
-ar:["＋ إضافة صورة","معاينة محلية فقط؛ لم تُرسل الصورة إلى الذكاء الاصطناعي بعد.","حذف الصورة","تُعرض الصورة محلياً فقط ولا تُرسل إلى الخادم."],
-tr:["＋ Görsel ekle","Yalnızca yerel önizleme; görsel henüz yapay zekâya gönderilmez.","Görseli kaldır","Görsel yalnızca yerel olarak önizlenir, sunucuya gönderilmez."],
-de:["＋ Bild hinzufügen","Nur lokale Vorschau; das Bild wird noch nicht an die KI gesendet.","Bild entfernen","Das Bild wird nur lokal angezeigt und nicht an den Server gesendet."],
-fr:["＋ Ajouter une image","Aperçu local uniquement ; l’image n’est pas encore envoyée à l’IA.","Supprimer l’image","L’image est prévisualisée localement et n’est pas envoyée au serveur."],
-es:["＋ Añadir imagen","Solo vista previa local; la imagen aún no se envía a la IA.","Quitar imagen","La imagen solo se previsualiza localmente y no se envía al servidor."],
-pt:["＋ Adicionar imagem","Apenas pré-visualização local; a imagem ainda não é enviada à IA.","Remover imagem","A imagem é apenas pré-visualizada localmente e não é enviada ao servidor."],
-zh:["＋ 添加图片","仅本地预览；图片尚未发送给 AI。","移除图片","图片仅在本地预览，不会发送到服务器。"],
-ja:["＋ 画像を追加","ローカルプレビューのみ。画像はまだAIに送信されません。","画像を削除","画像はローカルでのみプレビューされ、サーバーには送信されません。"],
-hi:["＋ छवि जोड़ें","केवल स्थानीय पूर्वावलोकन; छवि अभी AI को नहीं भेजी जाती।","छवि हटाएँ","छवि केवल इसी डिवाइस पर दिखाई जाती है, सर्वर पर नहीं भेजी जाती।"],
-ur:["＋ تصویر شامل کریں","صرف مقامی پیش نظارہ؛ تصویر ابھی AI کو نہیں بھیجی جاتی۔","تصویر حذف کریں","تصویر صرف اسی ڈیوائس پر دکھائی جاتی ہے، سرور پر نہیں بھیجی جاتی۔"],
-ru:["＋ Добавить изображение","Только локальный просмотр; изображение пока не отправляется ИИ.","Удалить изображение","Изображение отображается только локально и не отправляется на сервер."]
+fa:["＋ افزودن عکس","انتخاب عکس فقط پیش‌نمایش محلی است؛ هنوز برای هوش مصنوعی ارسال نمی‌شود.","حذف عکس","عکس فقط به‌صورت محلی پیش‌نمایش داده می‌شود و به سرور ارسال نمی‌شود.","برای ارسال پیام، ابتدا عکس را حذف کنید؛ ارسال عکس هنوز فعال نیست."],
+en:["＋ Add image","Local preview only; the image is not sent to the AI yet.","Remove image","This image is previewed locally only and is not sent to the server.","Remove the image before sending your message; image sending is not available yet."],
+ar:["＋ إضافة صورة","معاينة محلية فقط؛ لم تُرسل الصورة إلى الذكاء الاصطناعي بعد.","حذف الصورة","تُعرض الصورة محلياً فقط ولا تُرسل إلى الخادم.","احذف الصورة أولاً لإرسال رسالتك؛ إرسال الصور غير متاح بعد."],
+tr:["＋ Görsel ekle","Yalnızca yerel önizleme; görsel henüz yapay zekâya gönderilmez.","Görseli kaldır","Görsel yalnızca yerel olarak önizlenir, sunucuya gönderilmez.","Mesajı göndermeden önce görseli kaldırın; görsel gönderimi henüz etkin değil."],
+de:["＋ Bild hinzufügen","Nur lokale Vorschau; das Bild wird noch nicht an die KI gesendet.","Bild entfernen","Das Bild wird nur lokal angezeigt und nicht an den Server gesendet.","Entfernen Sie das Bild vor dem Senden; das Senden von Bildern ist noch nicht verfügbar."],
+fr:["＋ Ajouter une image","Aperçu local uniquement ; l’image n’est pas encore envoyée à l’IA.","Supprimer l’image","L’image est prévisualisée localement et n’est pas envoyée au serveur.","Supprimez l’image avant d’envoyer votre message ; l’envoi d’images n’est pas encore disponible."],
+es:["＋ Añadir imagen","Solo vista previa local; la imagen aún no se envía a la IA.","Quitar imagen","La imagen solo se previsualiza localmente y no se envía al servidor.","Quita la imagen antes de enviar el mensaje; el envío de imágenes aún no está disponible."],
+pt:["＋ Adicionar imagem","Apenas pré-visualização local; a imagem ainda não é enviada à IA.","Remover imagem","A imagem é apenas pré-visualizada localmente e não é enviada ao servidor.","Remova a imagem antes de enviar a mensagem; o envio de imagens ainda não está disponível."],
+zh:["＋ 添加图片","仅本地预览；图片尚未发送给 AI。","移除图片","图片仅在本地预览，不会发送到服务器。","发送消息前请先移除图片；目前尚不支持发送图片。"],
+ja:["＋ 画像を追加","ローカルプレビューのみ。画像はまだAIに送信されません。","画像を削除","画像はローカルでのみプレビューされ、サーバーには送信されません。","メッセージを送信する前に画像を削除してください。画像送信はまだ利用できません。"],
+hi:["＋ छवि जोड़ें","केवल स्थानीय पूर्वावलोकन; छवि अभी AI को नहीं भेजी जाती।","छवि हटाएँ","छवि केवल इसी डिवाइस पर दिखाई जाती है, सर्वर पर नहीं भेजी जाती।","संदेश भेजने से पहले छवि हटाएँ; छवि भेजना अभी उपलब्ध नहीं है।"],
+ur:["＋ تصویر شامل کریں","صرف مقامی پیش نظارہ؛ تصویر ابھی AI کو نہیں بھیجی جاتی۔","تصویر حذف کریں","تصویر صرف اسی ڈیوائس پر دکھائی جاتی ہے، سرور پر نہیں بھیجی جاتی۔","پیغام بھیجنے سے پہلے تصویر حذف کریں؛ تصویر بھیجنے کی سہولت ابھی فعال نہیں۔"],
+ru:["＋ Добавить изображение","Только локальный просмотр; изображение пока не отправляется ИИ.","Удалить изображение","Изображение отображается только локально и не отправляется на сервер.","Удалите изображение перед отправкой сообщения; отправка изображений пока недоступна."]
 };
 function applyLanguage(){
   const code=$("lang").value;
