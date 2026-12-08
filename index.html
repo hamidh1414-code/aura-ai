@@ -775,7 +775,14 @@ async function startRealtime(){
     realtimeStarting=false;
   }catch(error){
     await stopRealtime();
-    setRealtimeStatus("اتصال ناموفق: "+(error.message||"خطای ناشناخته"));
+    const message=error.message||"خطای ناشناخته";
+    const noCredits=/credit_balance_exhausted|insufficient_quota|no credits remaining/i.test(message);
+    if(noCredits){
+      setRealtimeStatus("اعتبار API تمام شده است. فعلاً با دکمه «🎙️ صحبت کن» گفتار را به متن تبدیل کنید و با «🔊 خواندن پاسخ» پاسخ‌های موجود را بشنوید. تولید پاسخ جدید هم تا شارژ اعتبار API متوقف است.");
+      $("voiceBox").scrollIntoView({behavior:"smooth",block:"center"});
+    }else{
+      setRealtimeStatus("اتصال ناموفق: "+message);
+    }
   }
 }
 $("startRealtime").onclick=startRealtime;
