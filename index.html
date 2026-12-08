@@ -53,6 +53,12 @@ button:disabled{opacity:.55}
 .chat-actions button{flex:1}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button{flex:1;min-width:120px}
+#voiceBox{display:block!important;visibility:visible!important;background:#f0f8f2;border:2px solid var(--gold);border-radius:14px;padding:14px;margin:14px 0}
+#voiceTitle{display:block;color:var(--green);font-size:17px;margin-bottom:5px}
+#voiceDescription{font-size:13px;line-height:1.8;color:var(--muted);margin:4px 0 8px}
+#voiceControls{display:flex!important;visibility:visible!important;gap:8px;margin:8px 0}
+#voiceControls button{display:block!important;min-height:48px;margin:4px 0}
+#voiceStatus{display:block;min-height:24px}
 small{color:var(--muted);line-height:2}
 [hidden]{display:none!important}
 </style>
@@ -109,16 +115,20 @@ small{color:var(--muted);line-height:2}
 
 <section class="panel" id="chatPanel" hidden>
 <p id="welcome">به AURA AI خوش آمدید.</p>
-<button id="logout" class="secondary">خروج از حساب</button>
-<hr>
-<p id="privacyNotice" class="privacy-notice">برای پاسخ‌گویی، پیام شما به سرویس هوش مصنوعی ارسال می‌شود. لطفاً رمز عبور، اطلاعات بانکی یا اطلاعات محرمانه را وارد نکنید.</p>
-<textarea id="prompt" rows="5" maxlength="4000" placeholder="پیام خود را بنویسید..."></textarea>
+<section id="voiceBox" aria-label="کنترل‌های صوتی">
+<strong id="voiceTitle">🎧 دستیار صوتی AURA</strong>
+<p id="voiceDescription">برای تبدیل گفتار به متن، میکروفون را بزنید؛ پاسخ آخر را هم می‌توانید با صدا بشنوید.</p>
 <div class="row" id="voiceControls">
-<button id="voiceInput" class="secondary" type="button">🎙️ صحبت کن</button>
+<button id="voiceInput" type="button">🎙️ صحبت کن</button>
 <button id="readLastReply" class="secondary" type="button">🔊 خواندن پاسخ</button>
 <button id="stopVoice" class="secondary" type="button">⏹ توقف صدا</button>
 </div>
 <small id="voiceStatus" aria-live="polite">ورودی صوتی به پشتیبانی مرورگر و اجازه میکروفون نیاز دارد.</small>
+</section>
+<button id="logout" class="secondary">خروج از حساب</button>
+<hr>
+<p id="privacyNotice" class="privacy-notice">برای پاسخ‌گویی، پیام شما به سرویس هوش مصنوعی ارسال می‌شود. لطفاً رمز عبور، اطلاعات بانکی یا اطلاعات محرمانه را وارد نکنید.</p>
+<textarea id="prompt" rows="5" maxlength="4000" placeholder="پیام خود را بنویسید..."></textarea>
 <div class="composer-meta"><small id="charCount" aria-live="polite">۰ / ۴۰۰۰</small><small id="shortcutHint">برای ارسال سریع در رایانه: Ctrl + Enter</small></div>
 <button id="send">ارسال پیام</button>
 <div class="chat-actions">
