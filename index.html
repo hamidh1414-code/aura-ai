@@ -631,7 +631,7 @@ $("send").click();
 
 $("send").onclick=async()=>{
 const message=$("prompt").value.trim();
-if($("imageInput").files&&$("imageInput").files.length){const labels=imageUiText[currentLanguage]||imageUiText.en;$("imageHint").textContent=labels[4];return;}
+if($("imageInput").files&&$("imageInput").files.length){const labels=imageUiText[currentLanguage]||imageUiText.en;$("imageHint").textContent=labels[4];}
 if(!message)return;
 if(historySyncing){
   $("status").textContent="در حال همگام‌سازی تاریخچه؛ چند لحظه دیگر دوباره ارسال کنید.";
@@ -693,10 +693,8 @@ renderMessages({text:quotaText,notice:true});
 $("prompt").value="";
 
 }catch(e){
-if(history.length && history[history.length-1].role==="user" && history[history.length-1].content===message){
-history.pop();
-}
 renderMessages({text:"خطا: "+e.message,error:true});
+if(activeUserId){try{localStorage.setItem(historyStorageKey(activeUserId),JSON.stringify(history.slice(-16)));}catch(storageError){}}
 }finally{
 $("send").disabled=false;
 }
