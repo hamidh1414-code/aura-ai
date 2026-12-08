@@ -53,13 +53,6 @@ button:disabled{opacity:.55}
 .chat-actions button{flex:1}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .row button{flex:1;min-width:120px}
-#voiceBox{display:block!important;visibility:visible!important;background:#f0f8f2;border:2px solid var(--gold);border-radius:14px;padding:14px;margin:14px 0}
-#voiceTitle{display:block;color:var(--green);font-size:17px;margin-bottom:5px}
-#voiceDescription{font-size:13px;line-height:1.8;color:var(--muted);margin:4px 0 8px}
-#voiceControls{display:flex!important;visibility:visible!important;gap:8px;margin:8px 0}
-#voiceControls button{display:block!important;min-height:48px;margin:4px 0}
-#voiceStatus{display:block;min-height:24px}
-#realtimeControls button{min-height:52px}#realtimeStatus{display:block;min-height:24px;color:var(--green);font-weight:bold}
 small{color:var(--muted);line-height:2}
 [hidden]{display:none!important}
 </style>
@@ -116,21 +109,6 @@ small{color:var(--muted);line-height:2}
 
 <section class="panel" id="chatPanel" hidden>
 <p id="welcome">به AURA AI خوش آمدید.</p>
-<section id="voiceBox" aria-label="کنترل‌های صوتی">
-<strong id="voiceTitle">🎧 دستیار صوتی AURA</strong>
-<div class="row" id="realtimeControls">
-<button id="startRealtime" type="button">🎙️ شروع مکالمه زنده</button>
-<button id="stopRealtime" class="secondary" type="button" disabled>⏹ پایان مکالمه زنده</button>
-</div>
-<small id="realtimeStatus" aria-live="polite">برای گفت‌وگوی صوتی زنده، شروع را بزنید و اجازه میکروفون بدهید.</small>
-<p id="voiceDescription">برای تبدیل گفتار به متن، میکروفون را بزنید؛ پاسخ آخر را هم می‌توانید با صدا بشنوید.</p>
-<div class="row" id="voiceControls">
-<button id="voiceInput" type="button">🎙️ صحبت کن</button>
-<button id="readLastReply" class="secondary" type="button">🔊 خواندن پاسخ</button>
-<button id="stopVoice" class="secondary" type="button">⏹ توقف صدا</button>
-</div>
-<small id="voiceStatus" aria-live="polite">ورودی صوتی به پشتیبانی مرورگر و اجازه میکروفون نیاز دارد.</small>
-</section>
 <button id="logout" class="secondary">خروج از حساب</button>
 <hr>
 <p id="privacyNotice" class="privacy-notice">برای پاسخ‌گویی، پیام شما به سرویس هوش مصنوعی ارسال می‌شود. لطفاً رمز عبور، اطلاعات بانکی یا اطلاعات محرمانه را وارد نکنید.</p>
@@ -596,222 +574,7 @@ $("charCount").textContent=$("lang").value==="en"
   : new Intl.NumberFormat("fa-IR").format(count)+" / ۴۰۰۰";
 }
 
-const speechLocale={fa:"fa-IR",en:"en-US",ar:"ar-SA",tr:"tr-TR",de:"de-DE",fr:"fr-FR",es:"es-ES",pt:"pt-PT",zh:"zh-CN",ja:"ja-JP",hi:"hi-IN",ur:"ur-PK",ru:"ru-RU"};
-let speechRecognition=null;
-let isListening=false;
-function voiceText(key){
- const words={
- fa:{mic:"🎙️ صحبت کن",stopMic:"⏹ توقف ضبط",read:"🔊 خواندن پاسخ",stop:"⏹ توقف صدا",ready:"برای صحبت، دکمه میکروفون را بزنید.",unsupported:"مرورگر شما ورودی صوتی را پشتیبانی نمی‌کند.",permission:"اجازه دسترسی به میکروفون را بدهید.",listening:"در حال شنیدن صدای شما...",done:"گفتار به متن تبدیل شد.",noReply:"هنوز پاسخی برای خواندن وجود ندارد."},
- en:{mic:"🎙️ Speak",stopMic:"⏹ Stop recording",read:"🔊 Read reply",stop:"⏹ Stop audio",ready:"Tap the microphone and speak.",unsupported:"Speech input is not supported by this browser.",permission:"Please allow microphone access.",listening:"Listening...",done:"Speech converted to text.",noReply:"There is no reply to read yet."},
- ar:{mic:"🎙️ تحدث",stopMic:"⏹ إيقاف التسجيل",read:"🔊 قراءة الرد",stop:"⏹ إيقاف الصوت",ready:"اضغط على الميكروفون وتحدث.",unsupported:"المتصفح لا يدعم الإدخال الصوتي.",permission:"يرجى السماح بالوصول إلى الميكروفون.",listening:"جارٍ الاستماع...",done:"تم تحويل الكلام إلى نص.",noReply:"لا يوجد رد لقراءته بعد."},
- tr:{mic:"🎙️ Konuş",stopMic:"⏹ Kaydı durdur",read:"🔊 Yanıtı oku",stop:"⏹ Sesi durdur",ready:"Mikrofona dokunun ve konuşun.",unsupported:"Tarayıcı konuşma girişini desteklemiyor.",permission:"Lütfen mikrofon erişimine izin verin.",listening:"Dinleniyor...",done:"Konuşma metne dönüştürüldü.",noReply:"Henüz okunacak yanıt yok."},
- de:{mic:"🎙️ Sprechen",stopMic:"⏹ Aufnahme stoppen",read:"🔊 Antwort vorlesen",stop:"⏹ Audio stoppen",ready:"Tippe auf das Mikrofon und sprich.",unsupported:"Dieser Browser unterstützt keine Spracheingabe.",permission:"Bitte erlaube den Mikrofonzugriff.",listening:"Höre zu...",done:"Sprache in Text umgewandelt.",noReply:"Es gibt noch keine Antwort zum Vorlesen."},
- fr:{mic:"🎙️ Parler",stopMic:"⏹ Arrêter l’enregistrement",read:"🔊 Lire la réponse",stop:"⏹ Arrêter l’audio",ready:"Appuyez sur le micro et parlez.",unsupported:"Ce navigateur ne prend pas en charge la saisie vocale.",permission:"Veuillez autoriser l’accès au microphone.",listening:"Écoute en cours...",done:"Parole convertie en texte.",noReply:"Aucune réponse à lire pour le moment."},
- es:{mic:"🎙️ Hablar",stopMic:"⏹ Detener grabación",read:"🔊 Leer respuesta",stop:"⏹ Detener audio",ready:"Pulsa el micrófono y habla.",unsupported:"Este navegador no admite entrada de voz.",permission:"Permite el acceso al micrófono.",listening:"Escuchando...",done:"Voz convertida en texto.",noReply:"Todavía no hay ninguna respuesta para leer."},
- pt:{mic:"🎙️ Falar",stopMic:"⏹ Parar gravação",read:"🔊 Ler resposta",stop:"⏹ Parar áudio",ready:"Toque no microfone e fale.",unsupported:"Este navegador não suporta entrada de voz.",permission:"Permita o acesso ao microfone.",listening:"Ouvindo...",done:"Fala convertida em texto.",noReply:"Ainda não há resposta para ler."},
- zh:{mic:"🎙️ 说话",stopMic:"⏹ 停止录音",read:"🔊 朗读回复",stop:"⏹ 停止播放",ready:"点击麦克风并开始说话。",unsupported:"此浏览器不支持语音输入。",permission:"请允许访问麦克风。",listening:"正在聆听...",done:"语音已转换为文字。",noReply:"目前没有可朗读的回复。"},
- ja:{mic:"🎙️ 話す",stopMic:"⏹ 録音を停止",read:"🔊 返信を読み上げる",stop:"⏹ 音声を停止",ready:"マイクを押して話してください。",unsupported:"このブラウザーは音声入力に対応していません。",permission:"マイクへのアクセスを許可してください。",listening:"聞き取り中...",done:"音声をテキストに変換しました。",noReply:"読み上げる返信がまだありません。"},
- hi:{mic:"🎙️ बोलें",stopMic:"⏹ रिकॉर्डिंग रोकें",read:"🔊 जवाब सुनें",stop:"⏹ आवाज़ रोकें",ready:"माइक दबाकर बोलें।",unsupported:"यह ब्राउज़र वॉइस इनपुट का समर्थन नहीं करता।",permission:"कृपया माइक्रोफ़ोन की अनुमति दें।",listening:"सुन रहा है...",done:"आवाज़ को टेक्स्ट में बदल दिया गया।",noReply:"अभी सुनने के लिए कोई जवाब नहीं है।"},
- ur:{mic:"🎙️ بولیں",stopMic:"⏹ ریکارڈنگ روکیں",read:"🔊 جواب سنیں",stop:"⏹ آواز بند کریں",ready:"مائیکروفون دبائیں اور بولیں۔",unsupported:"یہ براؤزر آواز کے ذریعے اِن پٹ کی سہولت نہیں دیتا۔",permission:"براہِ کرم مائیکروفون کی اجازت دیں۔",listening:"آپ کی بات سنی جا رہی ہے...",done:"آواز کو متن میں تبدیل کر دیا گیا۔",noReply:"ابھی سنانے کے لیے کوئی جواب موجود نہیں۔"},
- ru:{mic:"🎙️ Говорить",stopMic:"⏹ Остановить запись",read:"🔊 Прочитать ответ",stop:"⏹ Остановить звук",ready:"Нажмите на микрофон и говорите.",unsupported:"Этот браузер не поддерживает голосовой ввод.",permission:"Разрешите доступ к микрофону.",listening:"Слушаю...",done:"Речь преобразована в текст.",noReply:"Пока нет ответа для озвучивания."}
- };
- const lang=$("lang").value;
- return (words[lang]||words.en)[key];
-}
-function setVoiceStatus(key){$("voiceStatus").textContent=voiceText(key);}
-const SpeechRecognitionAPI=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(SpeechRecognitionAPI){
- speechRecognition=new SpeechRecognitionAPI();
- speechRecognition.continuous=false;
- speechRecognition.interimResults=false;
- speechRecognition.onstart=()=>{isListening=true;$("voiceInput").textContent=voiceText("stopMic");setVoiceStatus("listening");};
- speechRecognition.onresult=(event)=>{
-  const transcript=Array.from(event.results).map(result=>result[0].transcript).join(" ").trim();
-  if(transcript){
-   $("prompt").value=transcript;
-   updateCharacterCount();
-   setVoiceStatus("done");
-   // Voice input is a complete user turn: submit it once instead of leaving
-   // it in the prompt for the old reply reader to replay.
-   if(!$("send").disabled){
-    setTimeout(()=>{if(!$("send").disabled)$("send").click();},150);
-   }
-  }
- };
- speechRecognition.onerror=(event)=>{
-  isListening=false;$("voiceInput").textContent=voiceText("mic");
-  setVoiceStatus(event.error==="not-allowed"?"permission":"unsupported");
- };
- speechRecognition.onend=()=>{isListening=false;$("voiceInput").textContent=voiceText("mic");};
-}else{
- $("voiceInput").disabled=true;
- setVoiceStatus("unsupported");
-}
-$("voiceInput").onclick=()=>{
- if(!speechRecognition){setVoiceStatus("unsupported");return;}
- if(isListening){speechRecognition.stop();return;}
- speechRecognition.lang=speechLocale[$("lang").value]||"en-US";
- try{speechRecognition.start();}catch(error){setVoiceStatus("permission");}
-};
-function speakFreshReply(text){
- if(!("speechSynthesis" in window)||!text)return;
- window.speechSynthesis.cancel();
- const utterance=new SpeechSynthesisUtterance(text);
- const locale=speechLocale[$("lang").value]||"fa-IR";
- utterance.lang=locale;
- utterance.rate=0.94;
- utterance.pitch=1.04;
- const voices=window.speechSynthesis.getVoices();
- const language=locale.split("-")[0].toLowerCase();
- const matching=voices.filter(voice=>voice.lang&&voice.lang.toLowerCase().startsWith(language));
- const preferred=matching.find(voice=>/female|woman|samantha|zira|susan|google.*female/i.test(voice.name))||matching[0];
- if(preferred)utterance.voice=preferred;
- window.speechSynthesis.speak(utterance);
-}
-$("readLastReply").onclick=()=>{
- if(!("speechSynthesis" in window)){setVoiceStatus("unsupported");return;}
- const lastReply=[...history].reverse().find(item=>item.role==="assistant");
- if(!lastReply){setVoiceStatus("noReply");return;}
- window.speechSynthesis.cancel();
- const utterance=new SpeechSynthesisUtterance(lastReply.content);
- utterance.lang=speechLocale[$("lang").value]||"en-US";
- utterance.rate=1;
- window.speechSynthesis.speak(utterance);
-};
-$("stopVoice").onclick=()=>{
- if(speechRecognition&&isListening)speechRecognition.stop();
- if("speechSynthesis" in window)window.speechSynthesis.cancel();
- setVoiceStatus("ready");
-};
 
-// OpenAI Realtime WebRTC voice conversation.
-let realtimePeer=null;
-let realtimeStream=null;
-let realtimeChannel=null;
-let realtimeAudio=null;
-let realtimeStarting=false;
-let realtimeSeenEvents=new Set();
-function setRealtimeStatus(message){$("realtimeStatus").textContent=message;}
-async function stopRealtime(){
-  if(realtimeChannel){try{realtimeChannel.close();}catch(e){} realtimeChannel=null;}
-  if(realtimePeer){try{realtimePeer.close();}catch(e){} realtimePeer=null;}
-  if(realtimeStream){realtimeStream.getTracks().forEach(track=>track.stop());realtimeStream=null;}
-  if(realtimeAudio){realtimeAudio.pause();realtimeAudio.srcObject=null;realtimeAudio.remove();realtimeAudio=null;}
-  $("startRealtime").disabled=false;
-  $("stopRealtime").disabled=true;
-  realtimeStarting=false;
-  setRealtimeStatus("مکالمه زنده پایان یافت.");
-}
-async function startRealtime(){
-  if(realtimeStarting||realtimePeer)return;
-  if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){
-    setRealtimeStatus("مرورگر یا اتصال امن HTTPS از مکالمه زنده پشتیبانی نمی‌کند.");return;
-  }
-  realtimeStarting=true;
-  $("startRealtime").disabled=true;
-  setRealtimeStatus("در حال اتصال به دستیار صوتی...");
-  try{
-    const {data:{session},error:authError}=await db.auth.getSession();
-    if(authError)throw authError;
-    if(!session)throw new Error("ابتدا وارد حساب AURA شوید.");
-    const tokenResponse=await fetch(SUPABASE_URL+"/functions/v1/"+FUNCTION_NAME,{
-      method:"POST",
-      headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},
-      body:JSON.stringify({action:"create_realtime_session"})
-    });
-    const tokenData=await tokenResponse.json();
-    if(!tokenResponse.ok||!tokenData.token)throw new Error(tokenData.error||"دریافت کلید موقت صوتی ناموفق بود.");
-    realtimeStream=await navigator.mediaDevices.getUserMedia({audio:true});
-    realtimePeer=new RTCPeerConnection();
-    realtimeAudio=document.createElement("audio");
-    realtimeAudio.autoplay=true;
-    realtimeAudio.playsInline=true;
-    realtimeAudio.muted=false;
-    realtimeAudio.style.display="none";
-    document.body.appendChild(realtimeAudio);
-    realtimePeer.ontrack=event=>{
-      realtimeAudio.srcObject=event.streams[0];
-      realtimeAudio.play().catch(()=>setRealtimeStatus("برای شنیدن پاسخ، صدای رسانه گوشی را فعال کنید."));
-    };
-    realtimeStream.getTracks().forEach(track=>realtimePeer.addTrack(track,realtimeStream));
-    realtimeChannel=realtimePeer.createDataChannel("oai-events");
-    realtimeChannel.onopen=()=>setRealtimeStatus("🟢 متصل هستید؛ صحبت کنید. AURA پاسخ را با صدا می‌دهد.");
-    realtimeSeenEvents=new Set();
-    realtimeChannel.onmessage=event=>{
-      try{
-        const data=JSON.parse(event.data);
-        if(data.type==="error"){
-          setRealtimeStatus("خطای صوتی: "+(data.error?.message||"نامشخص"));
-          return;
-        }
-        if(data.type==="input_audio_buffer.speech_started")setRealtimeStatus("در حال شنیدن...");
-        if(data.type==="input_audio_buffer.speech_stopped")setRealtimeStatus("در حال آماده‌سازی پاسخ...");
-        if(data.type==="response.created")setRealtimeStatus("AURA در حال پاسخ‌گویی...");
-        if(data.type==="response.done"){
-          const failed=data.response?.status==="failed";
-          setRealtimeStatus(failed?"پاسخ صوتی ناموفق بود؛ دوباره صحبت کنید.":"🟢 آماده شنیدن؛ صحبت کنید.");
-        }
-        const transcriptEvent=data.type==="conversation.item.input_audio_transcription.completed"||data.type==="response.output_audio_transcript.done";
-        if(transcriptEvent&&data.transcript){
-          const eventKey=data.event_id||[data.type,data.item_id||"",data.transcript].join(":");
-          if(realtimeSeenEvents.has(eventKey))return;
-          realtimeSeenEvents.add(eventKey);
-          const role=data.type==="conversation.item.input_audio_transcription.completed"?"user":"assistant";
-          const last=history[history.length-1];
-          if(!(last&&last.role===role&&last.content===data.transcript)){
-            history.push({role,content:data.transcript});
-            history=history.slice(-16);
-            renderMessages();
-            if(activeUserId)saveCloudHistory(activeUserId);
-          }
-        }
-      }catch(e){console.warn("AURA Realtime event error",e);}
-    };
-    realtimePeer.onconnectionstatechange=()=>{
-      const state=realtimePeer?.connectionState;
-      if(state==="connected")setRealtimeStatus("🟢 مکالمه زنده وصل شد؛ صحبت کنید.");
-      if(state==="failed"||state==="disconnected")setRealtimeStatus("اتصال ناپایدار شد؛ اینترنت و اجازه میکروفون را بررسی کنید.");
-    };
-    const offer=await realtimePeer.createOffer();
-    await realtimePeer.setLocalDescription(offer);
-    if(realtimePeer.iceGatheringState!=="complete"){
-      await new Promise((resolve,reject)=>{
-        const timeout=setTimeout(()=>reject(new Error("آماده‌سازی اتصال صوتی بیش از حد طول کشید.")),12000);
-        const onGathering=()=>{
-          if(realtimePeer&&realtimePeer.iceGatheringState==="complete"){
-            clearTimeout(timeout);
-            realtimePeer.removeEventListener("icegatheringstatechange",onGathering);
-            resolve();
-          }
-        };
-        realtimePeer.addEventListener("icegatheringstatechange",onGathering);
-      });
-    }
-    const sdpResponse=await fetch("https://api.openai.com/v1/realtime/calls",{
-      method:"POST",
-      headers:{"Authorization":"Bearer "+tokenData.token,"Content-Type":"application/sdp"},
-      body:offer.sdp
-    });
-    if(!sdpResponse.ok)throw new Error("اتصال صوتی برقرار نشد: "+(await sdpResponse.text()).slice(0,500));
-    const answerSdp=await sdpResponse.text();
-    await realtimePeer.setRemoteDescription({type:"answer",sdp:answerSdp});
-    $("stopRealtime").disabled=false;
-    realtimeStarting=false;
-  }catch(error){
-    await stopRealtime();
-    const message=error.message||"خطای ناشناخته";
-    const noCredits=/credit_balance_exhausted|insufficient_quota|no credits remaining/i.test(message);
-    if(noCredits){
-      setRealtimeStatus("اعتبار API تمام شده است. فعلاً با دکمه «🎙️ صحبت کن» گفتار را به متن تبدیل کنید و با «🔊 خواندن پاسخ» پاسخ‌های موجود را بشنوید. تولید پاسخ جدید هم تا شارژ اعتبار API متوقف است.");
-      $("voiceBox").scrollIntoView({behavior:"smooth",block:"center"});
-    }else{
-      setRealtimeStatus("اتصال ناموفق: "+message);
-    }
-  }
-}
-$("startRealtime").onclick=startRealtime;
-$("stopRealtime").onclick=stopRealtime;
-window.addEventListener("pagehide",()=>{if(realtimePeer)stopRealtime();});
 
 $("prompt").addEventListener("input",updateCharacterCount);
 updateCharacterCount();
@@ -875,7 +638,7 @@ history.push({role:"assistant",content:data.reply});
 history=history.slice(-16);
 renderMessages();
 // Speak only the newly received answer; never replay the previous assistant turn.
-speakFreshReply(data.reply);
+
 await saveCloudHistory(session.user.id);
 if(data.quota && Number.isFinite(Number(data.quota.used)) && Number.isFinite(Number(data.quota.limit))){
 const quotaText=$( "lang" ).value==="en"
@@ -942,8 +705,6 @@ function applyLanguage(){
   set("send",t.send);set("newChat",t.newChat);set("showUsage",t.usage);
   set("showAdmin",t.admin);set("usageTitle",t.usageTitle);set("adminTitle",t.adminTitle);
   set("logout",t.logout);
-  $("voiceInput").textContent=voiceText("mic");$("readLastReply").textContent=voiceText("read");$("stopVoice").textContent=voiceText("stop");
-  setVoiceStatus("ready");
 
   $("email").placeholder=t.email;$("password").placeholder=t.password;
   $("newPassword").placeholder=t.newPassword;$("prompt").placeholder=t.prompt;
