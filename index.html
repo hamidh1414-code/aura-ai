@@ -627,7 +627,16 @@ if(SpeechRecognitionAPI){
  speechRecognition.onstart=()=>{isListening=true;$("voiceInput").textContent=voiceText("stopMic");setVoiceStatus("listening");};
  speechRecognition.onresult=(event)=>{
   const transcript=Array.from(event.results).map(result=>result[0].transcript).join(" ").trim();
-  if(transcript){$("prompt").value=($("prompt").value.trim()+" "+transcript).trim();updateCharacterCount();setVoiceStatus("done");}
+  if(transcript){
+   $("prompt").value=transcript;
+   updateCharacterCount();
+   setVoiceStatus("done");
+   // Voice input is a complete user turn: submit it once instead of leaving
+   // it in the prompt for the old reply reader to replay.
+   if(!$("send").disabled){
+    setTimeout(()=>{if(!$("send").disabled)$("send").click();},150);
+   }
+  }
  };
  speechRecognition.onerror=(event)=>{
   isListening=false;$("voiceInput").textContent=voiceText("mic");
@@ -644,6 +653,21 @@ $("voiceInput").onclick=()=>{
  speechRecognition.lang=speechLocale[$("lang").value]||"en-US";
  try{speechRecognition.start();}catch(error){setVoiceStatus("permission");}
 };
+function speakFreshReply(text){
+ if(!("speechSynthesis" in window)||!text)return;
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(text);
+ const locale=speechLocale[$("lang").value]||"fa-IR";
+ utterance.lang=locale;
+ utterance.rate=0.94;
+ utterance.pitch=1.04;
+ const voices=window.speechSynthesis.getVoices();
+ const language=locale.split("-")[0].toLowerCase();
+ const matching=voices.filter(voice=>voice.lang&&voice.lang.toLowerCase().startsWith(language));
+ const preferred=matching.find(voice=>/female|woman|samantha|zira|susan|google.*female/i.test(voice.name))||matching[0];
+ if(preferred)utterance.voice=preferred;
+ window.speechSynthesis.speak(utterance);
+}
 $("readLastReply").onclick=()=>{
  if(!("speechSynthesis" in window)){setVoiceStatus("unsupported");return;}
  const lastReply=[...history].reverse().find(item=>item.role==="assistant");
@@ -850,6 +874,8 @@ if(!data.reply)throw new Error("پاسخی از سرور دریافت نشد.");
 history.push({role:"assistant",content:data.reply});
 history=history.slice(-16);
 renderMessages();
+// Speak only the newly received answer; never replay the previous assistant turn.
+speakFreshReply(data.reply);
 await saveCloudHistory(session.user.id);
 if(data.quota && Number.isFinite(Number(data.quota.used)) && Number.isFinite(Number(data.quota.limit))){
 const quotaText=$( "lang" ).value==="en"
