@@ -701,6 +701,7 @@ async function startRealtime(){
     realtimeAudio=document.createElement("audio");
     realtimeAudio.autoplay=true;
     realtimeAudio.playsInline=true;
+    realtimeAudio.muted=false;
     realtimeAudio.style.display="none";
     document.body.appendChild(realtimeAudio);
     realtimePeer.ontrack=event=>{
@@ -729,14 +730,32 @@ async function startRealtime(){
         }
       }catch(e){}
     };
+    realtimePeer.onconnectionstatechange=()=>{
+      const state=realtimePeer?.connectionState;
+      if(state==="connected")setRealtimeStatus("🟢 مکالمه زنده وصل شد؛ صحبت کنید.");
+      if(state==="failed"||state==="disconnected")setRealtimeStatus("اتصال ناپایدار شد؛ اینترنت و اجازه میکروفون را بررسی کنید.");
+    };
     const offer=await realtimePeer.createOffer();
     await realtimePeer.setLocalDescription(offer);
+    if(realtimePeer.iceGatheringState!=="complete"){
+      await new Promise((resolve,reject)=>{
+        const timeout=setTimeout(()=>reject(new Error("آماده‌سازی اتصال صوتی بیش از حد طول کشید.")),12000);
+        const onGathering=()=>{
+          if(realtimePeer&&realtimePeer.iceGatheringState==="complete"){
+            clearTimeout(timeout);
+            realtimePeer.removeEventListener("icegatheringstatechange",onGathering);
+            resolve();
+          }
+        };
+        realtimePeer.addEventListener("icegatheringstatechange",onGathering);
+      });
+    }
     const sdpResponse=await fetch("https://api.openai.com/v1/realtime/calls",{
       method:"POST",
       headers:{"Authorization":"Bearer "+tokenData.token,"Content-Type":"application/sdp"},
       body:offer.sdp
     });
-    if(!sdpResponse.ok)throw new Error("اتصال صوتی برقرار نشد: "+(await sdpResponse.text()).slice(0,250));
+    if(!sdpResponse.ok)throw new Error("اتصال صوتی برقرار نشد: "+(await sdpResponse.text()).slice(0,500));
     const answerSdp=await sdpResponse.text();
     await realtimePeer.setRemoteDescription({type:"answer",sdp:answerSdp});
     $("stopRealtime").disabled=false;
