@@ -129,7 +129,7 @@ Deno.serve(async (req) => {
           expires_after: { anchor: "created_at", seconds: 600 },
           session: {
             type: "realtime",
-            model: "gpt-realtime-2.1",
+            model: "gpt-realtime",
             instructions: "You are AURA AI, a helpful multilingual voice assistant. Speak naturally and concisely. Reply in the language the user speaks. Be honest and do not claim actions you did not perform.",
             output_modalities: ["audio"],
             max_output_tokens: 512,
