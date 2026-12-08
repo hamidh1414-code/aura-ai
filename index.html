@@ -666,6 +666,7 @@ let realtimeStream=null;
 let realtimeChannel=null;
 let realtimeAudio=null;
 let realtimeStarting=false;
+let realtimeSeenEvents=new Set();
 function setRealtimeStatus(message){$("realtimeStatus").textContent=message;}
 async function stopRealtime(){
   if(realtimeChannel){try{realtimeChannel.close();}catch(e){} realtimeChannel=null;}
@@ -711,24 +712,36 @@ async function startRealtime(){
     realtimeStream.getTracks().forEach(track=>realtimePeer.addTrack(track,realtimeStream));
     realtimeChannel=realtimePeer.createDataChannel("oai-events");
     realtimeChannel.onopen=()=>setRealtimeStatus("🟢 متصل هستید؛ صحبت کنید. AURA پاسخ را با صدا می‌دهد.");
+    realtimeSeenEvents=new Set();
     realtimeChannel.onmessage=event=>{
       try{
         const data=JSON.parse(event.data);
-        if(data.type==="error")setRealtimeStatus("خطای صوتی: "+(data.error?.message||"نامشخص"));
+        if(data.type==="error"){
+          setRealtimeStatus("خطای صوتی: "+(data.error?.message||"نامشخص"));
+          return;
+        }
         if(data.type==="input_audio_buffer.speech_started")setRealtimeStatus("در حال شنیدن...");
-        if(data.type==="response.audio.started")setRealtimeStatus("AURA در حال پاسخ‌گویی...");
-        if(data.type==="response.done")setRealtimeStatus("🟢 آماده شنیدن؛ صحبت کنید.");
-        if(data.type==="conversation.item.input_audio_transcription.completed"&&data.transcript){
-          history.push({role:"user",content:data.transcript});
-          renderMessages();
-          if(activeUserId)saveCloudHistory(activeUserId);
+        if(data.type==="input_audio_buffer.speech_stopped")setRealtimeStatus("در حال آماده‌سازی پاسخ...");
+        if(data.type==="response.created")setRealtimeStatus("AURA در حال پاسخ‌گویی...");
+        if(data.type==="response.done"){
+          const failed=data.response?.status==="failed";
+          setRealtimeStatus(failed?"پاسخ صوتی ناموفق بود؛ دوباره صحبت کنید.":"🟢 آماده شنیدن؛ صحبت کنید.");
         }
-        if(data.type==="response.output_audio_transcript.done"&&data.transcript){
-          history.push({role:"assistant",content:data.transcript});
-          renderMessages();
-          if(activeUserId)saveCloudHistory(activeUserId);
+        const transcriptEvent=data.type==="conversation.item.input_audio_transcription.completed"||data.type==="response.output_audio_transcript.done";
+        if(transcriptEvent&&data.transcript){
+          const eventKey=data.event_id||[data.type,data.item_id||"",data.transcript].join(":");
+          if(realtimeSeenEvents.has(eventKey))return;
+          realtimeSeenEvents.add(eventKey);
+          const role=data.type==="conversation.item.input_audio_transcription.completed"?"user":"assistant";
+          const last=history[history.length-1];
+          if(!(last&&last.role===role&&last.content===data.transcript)){
+            history.push({role,content:data.transcript});
+            history=history.slice(-16);
+            renderMessages();
+            if(activeUserId)saveCloudHistory(activeUserId);
+          }
         }
-      }catch(e){}
+      }catch(e){console.warn("AURA Realtime event error",e);}
     };
     realtimePeer.onconnectionstatechange=()=>{
       const state=realtimePeer?.connectionState;
