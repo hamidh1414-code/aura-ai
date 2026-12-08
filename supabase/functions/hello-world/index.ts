@@ -117,6 +117,43 @@ Deno.serve(async (req) => {
     } catch {
       return send({ error: "ساختار درخواست معتبر نیست." }, 400);
     }
+    // Authenticated Realtime voice: mint a short-lived client secret; never expose the project API key.
+    if (body.action === "create_realtime_session") {
+      const realtimeResponse = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${openaiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          expires_after: { anchor: "created_at", seconds: 600 },
+          session: {
+            type: "realtime",
+            model: "gpt-realtime-2.1",
+            instructions: "You are AURA AI, a helpful multilingual voice assistant. Speak naturally and concisely. Reply in the language the user speaks. Be honest and do not claim actions you did not perform.",
+            output_modalities: ["audio"],
+            max_output_tokens: 512,
+            audio: {
+              input: {
+                noise_reduction: { type: "near_field" },
+                turn_detection: { type: "server_vad" },
+              },
+              output: { voice: "alloy" },
+            },
+          },
+        }),
+      });
+      const realtimeData = await realtimeResponse.json();
+      if (!realtimeResponse.ok) {
+        console.error("AURA Realtime token creation failed:", realtimeData);
+        return send({ error: realtimeData?.error?.message || "سرویس صوتی بلادرنگ در دسترس نیست. اعتبار و دسترسی API را بررسی کنید." }, 502);
+      }
+      if (typeof realtimeData.value !== "string") {
+        return send({ error: "توکن موقت صوتی دریافت نشد." }, 502);
+      }
+      return send({ token: realtimeData.value, expires_at: realtimeData.expires_at, model: realtimeData.session?.model });
+    }
+
     // Admin overview is protected by a server-side email allowlist.
     // Configure AURA_ADMIN_EMAILS as a comma-separated Supabase secret.
     if (body.action === "admin_overview") {
