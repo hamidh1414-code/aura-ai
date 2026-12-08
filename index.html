@@ -113,6 +113,12 @@ small{color:var(--muted);line-height:2}
 <hr>
 <p id="privacyNotice" class="privacy-notice">برای پاسخ‌گویی، پیام شما به سرویس هوش مصنوعی ارسال می‌شود. لطفاً رمز عبور، اطلاعات بانکی یا اطلاعات محرمانه را وارد نکنید.</p>
 <textarea id="prompt" rows="5" maxlength="4000" placeholder="پیام خود را بنویسید..."></textarea>
+<div class="row" id="voiceControls">
+<button id="voiceInput" class="secondary" type="button">🎙️ صحبت کن</button>
+<button id="readLastReply" class="secondary" type="button">🔊 خواندن پاسخ</button>
+<button id="stopVoice" class="secondary" type="button">⏹ توقف صدا</button>
+</div>
+<small id="voiceStatus" aria-live="polite">ورودی صوتی به پشتیبانی مرورگر و اجازه میکروفون نیاز دارد.</small>
 <div class="composer-meta"><small id="charCount" aria-live="polite">۰ / ۴۰۰۰</small><small id="shortcutHint">برای ارسال سریع در رایانه: Ctrl + Enter</small></div>
 <button id="send">ارسال پیام</button>
 <div class="chat-actions">
@@ -573,6 +579,60 @@ $("charCount").textContent=$("lang").value==="en"
   ? count+" / 4000"
   : new Intl.NumberFormat("fa-IR").format(count)+" / ۴۰۰۰";
 }
+
+const speechLocale={fa:"fa-IR",en:"en-US",ar:"ar-SA",tr:"tr-TR",de:"de-DE",fr:"fr-FR",es:"es-ES",pt:"pt-PT",zh:"zh-CN",ja:"ja-JP",hi:"hi-IN",ur:"ur-PK",ru:"ru-RU"};
+let speechRecognition=null;
+let isListening=false;
+function voiceText(key){
+ const words={
+  fa:{mic:"🎙️ صحبت کن",stopMic:"⏹ توقف ضبط",read:"🔊 خواندن پاسخ",stop:"⏹ توقف صدا",ready:"برای صحبت، دکمه میکروفون را بزنید.",unsupported:"مرورگر شما ورودی صوتی را پشتیبانی نمی‌کند.",permission:"اجازه دسترسی به میکروفون را بدهید.",listening:"در حال شنیدن صدای شما...",done:"گفتار به متن تبدیل شد.",noReply:"هنوز پاسخی برای خواندن وجود ندارد."},
+  en:{mic:"🎙️ Speak",stopMic:"⏹ Stop recording",read:"🔊 Read reply",stop:"⏹ Stop audio",ready:"Tap the microphone and speak.",unsupported:"Speech input is not supported by this browser.",permission:"Please allow microphone access.",listening:"Listening...",done:"Speech converted to text.",noReply:"There is no reply to read yet."}
+ };
+ const lang=$("lang").value;
+ return (words[lang]||words.en)[key];
+}
+function setVoiceStatus(key){$("voiceStatus").textContent=voiceText(key);}
+const SpeechRecognitionAPI=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SpeechRecognitionAPI){
+ speechRecognition=new SpeechRecognitionAPI();
+ speechRecognition.continuous=false;
+ speechRecognition.interimResults=false;
+ speechRecognition.onstart=()=>{isListening=true;$("voiceInput").textContent=voiceText("stopMic");setVoiceStatus("listening");};
+ speechRecognition.onresult=(event)=>{
+  const transcript=Array.from(event.results).map(result=>result[0].transcript).join(" ").trim();
+  if(transcript){$("prompt").value=($("prompt").value.trim()+" "+transcript).trim();updateCharacterCount();setVoiceStatus("done");}
+ };
+ speechRecognition.onerror=(event)=>{
+  isListening=false;$("voiceInput").textContent=voiceText("mic");
+  setVoiceStatus(event.error==="not-allowed"?"permission":"unsupported");
+ };
+ speechRecognition.onend=()=>{isListening=false;$("voiceInput").textContent=voiceText("mic");};
+}else{
+ $("voiceInput").disabled=true;
+ setVoiceStatus("unsupported");
+}
+$("voiceInput").onclick=()=>{
+ if(!speechRecognition){setVoiceStatus("unsupported");return;}
+ if(isListening){speechRecognition.stop();return;}
+ speechRecognition.lang=speechLocale[$("lang").value]||"en-US";
+ try{speechRecognition.start();}catch(error){setVoiceStatus("permission");}
+};
+$("readLastReply").onclick=()=>{
+ if(!("speechSynthesis" in window)){setVoiceStatus("unsupported");return;}
+ const lastReply=[...history].reverse().find(item=>item.role==="assistant");
+ if(!lastReply){setVoiceStatus("noReply");return;}
+ window.speechSynthesis.cancel();
+ const utterance=new SpeechSynthesisUtterance(lastReply.content);
+ utterance.lang=speechLocale[$("lang").value]||"en-US";
+ utterance.rate=1;
+ window.speechSynthesis.speak(utterance);
+};
+$("stopVoice").onclick=()=>{
+ if(speechRecognition&&isListening)speechRecognition.stop();
+ if("speechSynthesis" in window)window.speechSynthesis.cancel();
+ setVoiceStatus("ready");
+};
+
 $("prompt").addEventListener("input",updateCharacterCount);
 updateCharacterCount();
 
@@ -700,6 +760,9 @@ function applyLanguage(){
   set("send",t.send);set("newChat",t.newChat);set("showUsage",t.usage);
   set("showAdmin",t.admin);set("usageTitle",t.usageTitle);set("adminTitle",t.adminTitle);
   set("logout",t.logout);
+  $("voiceInput").textContent=voiceText("mic");$("readLastReply").textContent=voiceText("read");$("stopVoice").textContent=voiceText("stop");
+  setVoiceStatus("ready");
+
   $("email").placeholder=t.email;$("password").placeholder=t.password;
   $("newPassword").placeholder=t.newPassword;$("prompt").placeholder=t.prompt;
   $("email").dir="ltr";$("password").dir="ltr";$("newPassword").dir="ltr";
