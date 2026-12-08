@@ -136,7 +136,15 @@ Deno.serve(async (req) => {
             audio: {
               input: {
                 noise_reduction: { type: "near_field" },
-                turn_detection: { type: "server_vad" },
+                turn_detection: {
+                  type: "server_vad",
+                  threshold: 0.55,
+                  prefix_padding_ms: 300,
+                  silence_duration_ms: 700,
+                  create_response: true,
+                  interrupt_response: true,
+                },
+                transcription: { model: "gpt-4o-mini-transcribe" },
               },
               output: { voice: "alloy" },
             },
