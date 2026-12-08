@@ -49,6 +49,7 @@ button:disabled{opacity:.55}
 .data-info summary{cursor:pointer;color:var(--green);font-weight:bold}
 .data-info p{line-height:1.9;margin:10px 0 0}
 .privacy-notice{font-size:13px;line-height:1.9;color:#64736c;background:#f5f8f5;border:1px solid #e0e9e2;border-radius:10px;padding:10px 12px;margin:10px 0}
+.image-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.image-tools button{width:auto;margin:0;padding:10px 14px}.image-preview{display:flex;align-items:center;gap:12px;background:#f5f8f5;border:1px solid #dce8df;border-radius:12px;padding:10px;margin:8px 0}.image-preview img{width:88px;height:88px;object-fit:cover;border-radius:8px}.image-preview button{width:auto;margin:0;background:#8b2c26;padding:9px 12px}.image-hint{font-size:12px;color:#64736c;line-height:1.8}
 .composer-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 4px}
 .chat-actions{display:flex;gap:8px}
 .chat-actions button{flex:1}
@@ -114,6 +115,16 @@ small{color:var(--muted);line-height:2}
 <button id="logout" class="secondary">خروج از حساب</button>
 <hr>
 <p id="privacyNotice" class="privacy-notice">برای پاسخ‌گویی، پیام شما به سرویس هوش مصنوعی ارسال می‌شود. لطفاً رمز عبور، اطلاعات بانکی یا اطلاعات محرمانه را وارد نکنید.</p>
+<div class="image-tools">
+<button id="chooseImage" class="secondary" type="button">＋ افزودن عکس</button>
+<input id="imageInput" type="file" accept="image/*" hidden>
+<span class="image-hint" id="imageHint">انتخاب عکس فقط پیش‌نمایش محلی است؛ هنوز برای هوش مصنوعی ارسال نمی‌شود.</span>
+</div>
+<div class="image-preview" id="imagePreview" hidden>
+<img id="previewImage" alt="پیش‌نمایش عکس انتخاب‌شده">
+<div style="flex:1;min-width:0"><strong id="imageName">عکس انتخاب‌شده</strong><div class="image-hint" id="imageState">فقط روی همین دستگاه نمایش داده می‌شود.</div></div>
+<button id="removeImage" type="button">حذف عکس</button>
+</div>
 <textarea id="prompt" rows="5" maxlength="4000" placeholder="پیام خود را بنویسید..."></textarea>
 <div class="composer-meta"><small id="charCount" aria-live="polite">۰ / ۴۰۰۰</small><small id="shortcutHint">برای ارسال سریع در رایانه: Ctrl + Enter</small></div>
 <button id="send">ارسال پیام</button>
@@ -578,6 +589,36 @@ $("charCount").textContent=$("lang").value==="en"
 
 
 
+let selectedImageUrl=null;
+$("chooseImage").onclick=()=>$("imageInput").click();
+$("imageInput").addEventListener("change",()=>{
+  const file=$("imageInput").files&&$("imageInput").files[0];
+  if(!file)return;
+  if(!file.type.startsWith("image/")){
+    $("imageHint").textContent="فقط فایل تصویری انتخاب کنید.";
+    $("imageInput").value="";
+    return;
+  }
+  if(file.size>8*1024*1024){
+    $("imageHint").textContent="حجم عکس باید کمتر از ۸ مگابایت باشد.";
+    $("imageInput").value="";
+    return;
+  }
+  if(selectedImageUrl)URL.revokeObjectURL(selectedImageUrl);
+  selectedImageUrl=URL.createObjectURL(file);
+  $("previewImage").src=selectedImageUrl;
+  $("imageName").textContent=file.name;
+  $("imagePreview").hidden=false;
+  $("imageHint").textContent="عکس فقط به‌صورت محلی پیش‌نمایش داده می‌شود و به سرور ارسال نمی‌شود.";
+});
+$("removeImage").onclick=()=>{
+  if(selectedImageUrl)URL.revokeObjectURL(selectedImageUrl);
+  selectedImageUrl=null;
+  $("previewImage").removeAttribute("src");
+  $("imageInput").value="";
+  $("imagePreview").hidden=true;
+};
+
 $("prompt").addEventListener("input",updateCharacterCount);
 updateCharacterCount();
 
@@ -705,6 +746,21 @@ hi:"सूचना: AURA AI अभी परीक्षण संस्कर�
 ur:"اطلاع: AURA AI فی الحال آزمائشی ورژن ہے۔ API کریڈٹ ختم ہونے کی وجہ سے AI جوابات ابھی دستیاب نہیں ہو سکتے۔ تصویر اپ لوڈ/ترمیم اور آن لائن ادائیگی فعال نہیں ہیں۔",
 ru:"Уведомление: AURA AI сейчас находится в тестовой версии. Ответы ИИ могут быть недоступны из-за отсутствия средств на API. Загрузка/редактирование изображений и онлайн-оплата не активны."
 };
+const imageUiText={
+fa:["＋ افزودن عکس","انتخاب عکس فقط پیش‌نمایش محلی است؛ هنوز برای هوش مصنوعی ارسال نمی‌شود.","حذف عکس","عکس فقط به‌صورت محلی پیش‌نمایش داده می‌شود و به سرور ارسال نمی‌شود."],
+en:["＋ Add image","Local preview only; the image is not sent to the AI yet.","Remove image","This image is previewed locally only and is not sent to the server."],
+ar:["＋ إضافة صورة","معاينة محلية فقط؛ لم تُرسل الصورة إلى الذكاء الاصطناعي بعد.","حذف الصورة","تُعرض الصورة محلياً فقط ولا تُرسل إلى الخادم."],
+tr:["＋ Görsel ekle","Yalnızca yerel önizleme; görsel henüz yapay zekâya gönderilmez.","Görseli kaldır","Görsel yalnızca yerel olarak önizlenir, sunucuya gönderilmez."],
+de:["＋ Bild hinzufügen","Nur lokale Vorschau; das Bild wird noch nicht an die KI gesendet.","Bild entfernen","Das Bild wird nur lokal angezeigt und nicht an den Server gesendet."],
+fr:["＋ Ajouter une image","Aperçu local uniquement ; l’image n’est pas encore envoyée à l’IA.","Supprimer l’image","L’image est prévisualisée localement et n’est pas envoyée au serveur."],
+es:["＋ Añadir imagen","Solo vista previa local; la imagen aún no se envía a la IA.","Quitar imagen","La imagen solo se previsualiza localmente y no se envía al servidor."],
+pt:["＋ Adicionar imagem","Apenas pré-visualização local; a imagem ainda não é enviada à IA.","Remover imagem","A imagem é apenas pré-visualizada localmente e não é enviada ao servidor."],
+zh:["＋ 添加图片","仅本地预览；图片尚未发送给 AI。","移除图片","图片仅在本地预览，不会发送到服务器。"],
+ja:["＋ 画像を追加","ローカルプレビューのみ。画像はまだAIに送信されません。","画像を削除","画像はローカルでのみプレビューされ、サーバーには送信されません。"],
+hi:["＋ छवि जोड़ें","केवल स्थानीय पूर्वावलोकन; छवि अभी AI को नहीं भेजी जाती।","छवि हटाएँ","छवि केवल इसी डिवाइस पर दिखाई जाती है, सर्वर पर नहीं भेजी जाती।"],
+ur:["＋ تصویر شامل کریں","صرف مقامی پیش نظارہ؛ تصویر ابھی AI کو نہیں بھیجی جاتی۔","تصویر حذف کریں","تصویر صرف اسی ڈیوائس پر دکھائی جاتی ہے، سرور پر نہیں بھیجی جاتی۔"],
+ru:["＋ Добавить изображение","Только локальный просмотр; изображение пока не отправляется ИИ.","Удалить изображение","Изображение отображается только локально и не отправляется на сервер."]
+};
 function applyLanguage(){
   const code=$("lang").value;
   const t=uiText[code]||uiText.en;
@@ -713,6 +769,8 @@ function applyLanguage(){
   document.documentElement.dir=rtl?"rtl":"ltr";
   const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
   set("launchNotice",launchNoticeText[code]||launchNoticeText.en);
+  const imageLabels=imageUiText[code]||imageUiText.en;
+  set("chooseImage",imageLabels[0]);set("imageHint",imageLabels[1]);set("removeImage",imageLabels[2]);set("imageState",imageLabels[3]);
   set("heroTitle",t.heroTitle);set("heroText",t.heroText);set("startNow",t.start);
   set("featureOneTitle",t.f1);set("featureOneText",t.f1t);
   set("featureTwoTitle",t.f2);set("featureTwoText",t.f2t);
