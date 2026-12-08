@@ -100,7 +100,7 @@ small{color:var(--muted);line-height:2}
 </div>
 <button id="forgot" class="secondary" type="button">فراموشی رمز عبور</button>
 <section id="recoveryPanel" hidden>
-<p>برای تعیین رمز جدید، رمز دلخواهتان را وارد کنید:</p>
+<p id="recoveryText">برای تعیین رمز جدید، رمز دلخواهتان را وارد کنید:</p>
 <input id="newPassword" type="password" autocomplete="new-password" placeholder="رمز جدید، حداقل ۶ کاراکتر">
 <button id="savePassword" type="button">ذخیره رمز جدید</button>
 </section>
@@ -113,7 +113,7 @@ small{color:var(--muted);line-height:2}
 <hr>
 <p id="privacyNotice" class="privacy-notice">برای پاسخ‌گویی، پیام شما به سرویس هوش مصنوعی ارسال می‌شود. لطفاً رمز عبور، اطلاعات بانکی یا اطلاعات محرمانه را وارد نکنید.</p>
 <textarea id="prompt" rows="5" maxlength="4000" placeholder="پیام خود را بنویسید..."></textarea>
-<div class="composer-meta"><small id="charCount" aria-live="polite">۰ / ۴۰۰۰</small><small>برای ارسال سریع در رایانه: Ctrl + Enter</small></div>
+<div class="composer-meta"><small id="charCount" aria-live="polite">۰ / ۴۰۰۰</small><small id="shortcutHint">برای ارسال سریع در رایانه: Ctrl + Enter</small></div>
 <button id="send">ارسال پیام</button>
 <div class="chat-actions">
 <button id="newChat" class="secondary" type="button">گفت‌وگوی جدید</button>
@@ -668,6 +668,21 @@ hi:{dir:"ltr",heroTitle:"बड़ा सोचें। अधिक समझ�
 ur:{dir:"rtl",heroTitle:"بڑا سوچیں، زیادہ ذہانت سے کام کریں۔",heroText:"AURA AI لکھنے، ترجمے، سیکھنے، نئے خیالات اور مسائل حل کرنے کے لیے آپ کا ذہین معاون ہے۔",start:"AURA AI شروع کریں",f1:"تحریر اور مواد",f1t:"لکھیں، ترمیم کریں اور خیالات کو مفید مواد میں بدلیں۔",f2:"سیکھنا اور ترجمہ",f2t:"متعدد زبانوں میں گفتگو اور ترجمہ کریں۔",f3:"سوچ اور مسئلہ حل کرنا",f3t:"منصوبہ بندی، فیصلوں اور حل تلاش کرنے میں مدد حاصل کریں۔",data:"چیٹ کی تاریخ اور میموری کے بارے میں",dataText:"چیٹ کی تاریخ آپ کے اکاؤنٹ کے ساتھ کلاؤڈ میں ہم آہنگ ہوتی ہے اور بیک اپ کے طور پر براؤزر میں مقامی نقل رہتی ہے۔ خفیہ معلومات درج نہ کریں۔ طویل مدتی میموری صرف آپ کی واضح درخواست یا تصدیق پر محفوظ ہوتی ہے۔ بامعاوضہ منصوبے اور آن لائن ادائیگی ابھی فعال نہیں ہیں۔",ai:"AI کے جوابات کا جائزہ لینا اور تصدیق کرنا ضروری ہو سکتا ہے۔",privacy:"جواب تیار کرنے کے لیے آپ کا پیغام AI سروس کو بھیجا جاتا ہے۔ پاس ورڈ، بینک یا خفیہ معلومات درج نہ کریں۔",auth:"لاگ اِن یا رجسٹر کریں",email:"ای میل",password:"پاس ورڈ (کم از کم ۶ حروف)",signup:"رجسٹر کریں",login:"لاگ اِن",forgot:"پاس ورڈ بھول گئے؟",newPassword:"نیا پاس ورڈ (کم از کم ۶ حروف)",savePassword:"نیا پاس ورڈ محفوظ کریں",prompt:"اپنا پیغام لکھیں...",send:"پیغام بھیجیں",newChat:"نئی گفتگو",usage:"استعمال کی رپورٹ",admin:"انتظامی پینل",usageTitle:"استعمال کی رپورٹ · گزشتہ ۷ دن",adminTitle:"AURA انتظامی پینل",logout:"لاگ آؤٹ"},
 ru:{dir:"ltr",heroTitle:"Думайте масштабнее. Работайте умнее.",heroText:"AURA AI — ваш интеллектуальный помощник для письма, перевода, обучения, поиска идей и решения задач.",start:"Начать с AURA AI",f1:"Тексты и контент",f1t:"Пишите, редактируйте и превращайте идеи в полезный контент.",f2:"Обучение и перевод",f2t:"Общайтесь и переводите на разных языках.",f3:"Мышление и решение задач",f3t:"Получайте помощь в планировании, принятии решений и поиске решений.",data:"Об истории чатов и памяти",dataText:"История чатов синхронизируется с вашей учётной записью в облаке; локальная копия браузера сохраняется как резервная. Не вводите конфиденциальные данные. Долгосрочная память сохраняется только по вашему явному запросу или подтверждению. Платные тарифы и онлайн-оплата пока не активны.",ai:"Ответы ИИ могут требовать вашей проверки и подтверждения.",privacy:"Ваше сообщение отправляется в сервис ИИ для подготовки ответа. Не вводите пароли, банковские данные и конфиденциальную информацию.",auth:"Войти или зарегистрироваться",email:"Электронная почта",password:"Пароль (не менее 6 символов)",signup:"Регистрация",login:"Войти",forgot:"Забыли пароль?",newPassword:"Новый пароль (не менее 6 символов)",savePassword:"Сохранить новый пароль",prompt:"Введите сообщение...",send:"Отправить",newChat:"Новый чат",usage:"Отчёт об использовании",admin:"Панель администратора",usageTitle:"Отчёт · последние 7 дней",adminTitle:"Панель AURA",logout:"Выйти"}
 };
+const extraUiText={
+fa:{recovery:"برای تعیین رمز جدید، رمز دلخواهتان را وارد کنید:",shortcut:"برای ارسال سریع در رایانه: Ctrl + Enter"},
+en:{recovery:"Enter your preferred new password:",shortcut:"Quick send on desktop: Ctrl + Enter"},
+ar:{recovery:"أدخل كلمة المرور الجديدة التي تريدها:",shortcut:"للإرسال السريع على الكمبيوتر: Ctrl + Enter"},
+tr:{recovery:"Yeni parolanızı girin:",shortcut:"Bilgisayarda hızlı gönderim: Ctrl + Enter"},
+de:{recovery:"Gib dein gewünschtes neues Passwort ein:",shortcut:"Schnell senden am Computer: Strg + Eingabetaste"},
+fr:{recovery:"Saisissez le nouveau mot de passe souhaité :",shortcut:"Envoi rapide sur ordinateur : Ctrl + Entrée"},
+es:{recovery:"Introduce la nueva contraseña que deseas:",shortcut:"Envío rápido en ordenador: Ctrl + Enter"},
+pt:{recovery:"Digite a nova senha desejada:",shortcut:"Envio rápido no computador: Ctrl + Enter"},
+zh:{recovery:"请输入您希望设置的新密码：",shortcut:"电脑端快速发送：Ctrl + Enter"},
+ja:{recovery:"設定したい新しいパスワードを入力してください。",shortcut:"パソコンで素早く送信：Ctrl + Enter"},
+hi:{recovery:"अपना नया पासवर्ड दर्ज करें:",shortcut:"कंप्यूटर पर जल्दी भेजें: Ctrl + Enter"},
+ur:{recovery:"اپنا مطلوبہ نیا پاس ورڈ درج کریں:",shortcut:"کمپیوٹر پر فوری بھیجنے کے لیے: Ctrl + Enter"},
+ru:{recovery:"Введите новый пароль:",shortcut:"Быстрая отправка на компьютере: Ctrl + Enter"}
+};
 function applyLanguage(){
   const code=$("lang").value;
   const t=uiText[code]||uiText.en;
@@ -680,7 +695,7 @@ function applyLanguage(){
   set("featureTwoTitle",t.f2);set("featureTwoText",t.f2t);
   set("featureThreeTitle",t.f3);set("featureThreeText",t.f3t);
   set("dataInfoTitle",t.data);set("dataInfoText",t.dataText);set("aiNotice",t.ai);
-  set("privacyNotice",t.privacy);set("authTitle",t.auth);set("signup",t.signup);
+  set("privacyNotice",t.privacy);set("authTitle",t.auth);set("recoveryText",extraUiText[code]?.recovery||extraUiText.en.recovery);set("shortcutHint",extraUiText[code]?.shortcut||extraUiText.en.shortcut);set("signup",t.signup);
   set("login",t.login);set("forgot",t.forgot);set("savePassword",t.savePassword);
   set("send",t.send);set("newChat",t.newChat);set("showUsage",t.usage);
   set("showAdmin",t.admin);set("usageTitle",t.usageTitle);set("adminTitle",t.adminTitle);
