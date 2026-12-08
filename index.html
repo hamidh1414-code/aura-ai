@@ -26,6 +26,7 @@ main{max-width:900px;margin:35px auto;padding:15px}
 .hero p{color:#e3eee8;line-height:2;font-size:16px;max-width:680px}
 .hero .gold{color:var(--gold)}
 .hero-cta{max-width:260px;background:var(--gold);color:#173b2d;margin-top:12px}
+.launch-notice{background:#fff8e6;border:1px solid #e8d39a;border-radius:12px;padding:13px 16px;margin:0 0 20px;color:#604b17;line-height:1.9;font-size:14px}
 .features{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0 26px}
 .feature{background:#fff;border:1px solid #e0e9e2;border-radius:15px;padding:17px}
 .feature h3{margin:0 0 8px;font-size:17px}
@@ -85,6 +86,7 @@ small{color:var(--muted);line-height:2}
 <p id="heroText">AURA AI دستیار هوشمند شما برای نوشتن، ترجمه، یادگیری، ایده‌پردازی و حل مسئله است. ساده شروع کنید و سریع‌تر به نتیجه برسید.</p>
 <button id="startNow" class="hero-cta" type="button">شروع با AURA AI</button>
 </section>
+<div class="launch-notice" id="launchNotice" role="status">اطلاعیه شفاف: AURA AI فعلاً نسخه آزمایشی است. به‌دلیل نبود اعتبار API، پاسخ‌گویی هوش مصنوعی ممکن است در حال حاضر کار نکند. ارسال و ویرایش عکس و پرداخت آنلاین هنوز فعال نیست.</div>
 <section class="features" id="features">
 <article class="feature"><h3 id="featureOneTitle">نوشتن و تولید محتوا</h3><p id="featureOneText">متن بنویسید، ویرایش کنید و ایده‌های خود را به محتوای کاربردی تبدیل کنید.</p></article>
 <article class="feature"><h3 id="featureTwoTitle">یادگیری و ترجمه</h3><p id="featureTwoText">مفاهیم را ساده‌تر یاد بگیرید و به زبان‌های مختلف گفتگو و ترجمه کنید.</p></article>
@@ -688,6 +690,21 @@ hi:{recovery:"अपना नया पासवर्ड दर्ज कर�
 ur:{recovery:"اپنا مطلوبہ نیا پاس ورڈ درج کریں:",shortcut:"کمپیوٹر پر فوری بھیجنے کے لیے: Ctrl + Enter"},
 ru:{recovery:"Введите новый пароль:",shortcut:"Быстрая отправка на компьютере: Ctrl + Enter"}
 };
+const launchNoticeText={
+fa:"اطلاعیه شفاف: AURA AI فعلاً نسخه آزمایشی است. به‌دلیل نبود اعتبار API، پاسخ‌گویی هوش مصنوعی ممکن است در حال حاضر کار نکند. ارسال و ویرایش عکس و پرداخت آنلاین هنوز فعال نیست.",
+en:"Transparency notice: AURA AI is currently a beta demo. AI replies may be unavailable because API credits are exhausted. Image upload/editing and online payments are not active.",
+ar:"تنويه: AURA AI حالياً نسخة تجريبية. قد لا تتوفر إجابات الذكاء الاصطناعي بسبب نفاد رصيد API. رفع الصور وتعديلها والدفع عبر الإنترنت غير متاح حالياً.",
+tr:"Bilgilendirme: AURA AI şu anda deneme sürümündedir. API kredisi olmadığı için yapay zekâ yanıtları şu anda kullanılamayabilir. Görsel yükleme/düzenleme ve çevrimiçi ödeme etkin değildir.",
+de:"Hinweis: AURA AI ist derzeit eine Testversion. KI-Antworten sind möglicherweise nicht verfügbar, da API-Guthaben aufgebraucht ist. Bild-Upload/-Bearbeitung und Online-Zahlungen sind nicht aktiv.",
+fr:"Information : AURA AI est actuellement une version de test. Les réponses IA peuvent être indisponibles faute de crédits API. L’envoi et la modification d’images ainsi que les paiements en ligne ne sont pas actifs.",
+es:"Aviso: AURA AI está actualmente en versión de prueba. Las respuestas de IA pueden no estar disponibles porque se agotó el crédito de API. La carga/edición de imágenes y los pagos en línea no están activos.",
+pt:"Aviso: AURA AI está atualmente em versão de teste. As respostas de IA podem estar indisponíveis porque os créditos da API se esgotaram. O envio/edição de imagens e os pagamentos online não estão ativos.",
+zh:"说明：AURA AI 目前为测试版。由于 API 额度已用完，AI 回复可能暂时不可用。图片上传/编辑和在线支付尚未启用。",
+ja:"お知らせ：AURA AIは現在テスト版です。APIクレジットが不足しているため、AIの返信を利用できない場合があります。画像のアップロード・編集とオンライン決済は未対応です。",
+hi:"सूचना: AURA AI अभी परीक्षण संस्करण है। API क्रेडिट समाप्त होने के कारण AI उत्तर फिलहाल उपलब्ध नहीं हो सकते। छवि अपलोड/संपादन और ऑनलाइन भुगतान सक्रिय नहीं हैं।",
+ur:"اطلاع: AURA AI فی الحال آزمائشی ورژن ہے۔ API کریڈٹ ختم ہونے کی وجہ سے AI جوابات ابھی دستیاب نہیں ہو سکتے۔ تصویر اپ لوڈ/ترمیم اور آن لائن ادائیگی فعال نہیں ہیں۔",
+ru:"Уведомление: AURA AI сейчас находится в тестовой версии. Ответы ИИ могут быть недоступны из-за отсутствия средств на API. Загрузка/редактирование изображений и онлайн-оплата не активны."
+};
 function applyLanguage(){
   const code=$("lang").value;
   const t=uiText[code]||uiText.en;
@@ -695,6 +712,7 @@ function applyLanguage(){
   document.documentElement.lang=code;
   document.documentElement.dir=rtl?"rtl":"ltr";
   const set=(id,value)=>{const el=$(id);if(el)el.textContent=value;};
+  set("launchNotice",launchNoticeText[code]||launchNoticeText.en);
   set("heroTitle",t.heroTitle);set("heroText",t.heroText);set("startNow",t.start);
   set("featureOneTitle",t.f1);set("featureOneText",t.f1t);
   set("featureTwoTitle",t.f2);set("featureTwoText",t.f2t);
