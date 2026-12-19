@@ -16,6 +16,8 @@
     <p id="councilStatus" role="status" aria-live="polite"></p>
     <div id="councilResults"></div>
     <button id="councilSpeakAll" type="button" class="secondary" hidden>🔊 خواندن پاسخ‌ها با صدای دستگاه</button>
+    <button id="councilLoadHistory" type="button" class="secondary">جلسات قبلی من</button>
+    <div id="councilHistory" class="data-info" hidden></div>
     <button id="councilStopSpeech" type="button" class="secondary" hidden>توقف صدا</button>
   `;
   const chat = $("chatPanel");
@@ -32,6 +34,91 @@
     open.addEventListener("click", () => { panel.hidden = !panel.hidden; });
   }
   $("councilClose")?.addEventListener("click", () => { panel.hidden = true; });
+  $("councilLoadHistory")?.addEventListener("click", async () => {
+    const host = $("councilHistory");
+    host.hidden = false;
+    host.textContent = "در حال دریافت جلسات ذخیره‌شده…";
+    try {
+      const { data: { session }, error } = await db.auth.getSession();
+      if (error) throw error;
+      if (!session) throw new Error("ابتدا وارد حساب شوید.");
+      const { data, error: listError } = await db
+        .from("council_sessions")
+        .select("id,title,created_at")
+        .eq("user_id", session.user.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (listError) throw listError;
+      host.replaceChildren();
+      const heading = document.createElement("h3");
+      heading.textContent = "آخرین ۲۰ جلسه";
+      host.append(heading);
+      if (!data?.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "هنوز جلسه‌ای ذخیره نشده است.";
+        host.append(empty);
+        return;
+      }
+      data.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "chat-actions";
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "secondary";
+        open.style.width = "auto";
+        open.textContent = new Date(item.created_at).toLocaleString("fa-IR") + " — " + item.title;
+        open.addEventListener("click", async () => {
+          open.disabled = true;
+          try {
+            const { data: turns, error: turnsError } = await db
+              .from("council_turns")
+              .select("speaker_id,content,turn_index")
+              .eq("session_id", item.id)
+              .order("turn_index", { ascending: true });
+            if (turnsError) throw turnsError;
+            const { data: summary, error: summaryError } = await db
+              .from("council_summaries")
+              .select("decision_json")
+              .eq("session_id", item.id)
+              .maybeSingle();
+            if (summaryError) throw summaryError;
+            const labels = { user:"پرسش کاربر", ava:"آوا", nika:"نیکا", raha:"رها", mana:"مانا", yalda:"یلدا", moderator:"جمع‌بندی شورا" };
+            const box = document.createElement("article");
+            box.className = "panel";
+            const h = document.createElement("h3");
+            h.textContent = "گزارش جلسه: " + item.title;
+            box.append(h);
+            (turns || []).forEach((turn) => {
+              const section = document.createElement("section");
+              section.style.margin = "12px 0";
+              const name = document.createElement("strong");
+              name.textContent = labels[turn.speaker_id] || turn.speaker_id;
+              const p = document.createElement("p");
+              p.style.whiteSpace = "pre-wrap";
+              p.style.lineHeight = "2";
+              p.textContent = turn.content;
+              section.append(name,p);
+              box.append(section);
+            });
+            if (summary?.decision_json?.disagreements?.length) {
+              const d = document.createElement("p");
+              d.textContent = "نقاط اختلاف: " + summary.decision_json.disagreements.join("؛ ");
+              box.append(d);
+            }
+            $("councilResults").replaceChildren(box);
+            $("councilStatus").textContent = "گزارش جلسه قبلی بارگذاری شد.";
+            panel.scrollIntoView({ behavior:"smooth", block:"start" });
+          } catch (e) {
+            $("councilStatus").textContent = e.message || "دریافت گزارش جلسه ناموفق بود.";
+          } finally { open.disabled = false; }
+        });
+        row.append(open);
+        host.append(row);
+      });
+    } catch (e) {
+      host.textContent = e.message || "دریافت جلسات ناموفق بود. مهاجرت پایگاه داده را بررسی کنید.";
+    }
+  });
   let latest = null;
   let recognition = null;
 
