@@ -16,6 +16,8 @@
     <p id="councilStatus" role="status" aria-live="polite"></p>
     <div id="councilResults"></div>
     <button id="councilSpeakAll" type="button" class="secondary" hidden>🔊 خواندن پاسخ‌ها با صدای دستگاه</button>
+    <button id="councilSpeakCustom" type="button" hidden>🎧 پخش با صدای اختصاصی مشاوران</button>
+    <button id="councilCreateVoices" type="button" class="secondary" hidden>ساخت پنج صدای اختصاصی (مدیر)</button>
     <section class="data-info" id="councilVoiceSettings">
       <strong>تنظیم صدای مشاوران</strong>
       <p>صداها از امکانات خود گوشی یا مرورگر انتخاب می‌شوند. اگر صدای فارسی جداگانه‌ای موجود نباشد، تفاوت لحن و زیر و بمی اعمال می‌شود؛ این جایگزین صدای اختصاصی تولیدشده نیست.</p>
@@ -40,6 +42,105 @@
     open.addEventListener("click", () => { panel.hidden = !panel.hidden; });
   }
   $("councilClose")?.addEventListener("click", () => { panel.hidden = true; });
+  let customVoiceReady = false;
+  const getSession = async () => {
+    const { data: { session }, error } = await db.auth.getSession();
+    if (error) throw error;
+    if (!session) throw new Error("ابتدا وارد حساب شوید.");
+    return session;
+  };
+  $("councilCreateVoices")?.addEventListener("click", async () => {
+    const button = $("councilCreateVoices");
+    if (!confirm("ساخت حداکثر پنج صدای اختصاصی با API انجام می‌شود و ممکن است هزینه داشته باشد. ادامه می‌دهید؟")) return;
+    button.disabled = true;
+    $("councilStatus").textContent = "در حال ساخت یا بررسی پنج صدای اختصاصی…";
+    try {
+      const session = await getSession();
+      const response = await fetch(SUPABASE_URL + "/functions/v1/" + FUNCTION_NAME, {
+        method:"POST",
+        headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},
+        body:JSON.stringify({action:"create_council_voices"})
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "ساخت صداها ناموفق بود.");
+      $("councilStatus").textContent = data.message + " " + (data.voices || []).map(v => v.advisor_id + ": " + v.status).join("، ");
+      $("councilSpeakCustom").hidden = false;
+    } catch (e) {
+      $("councilStatus").textContent = e.message || "خطای ساخت صداها.";
+    } finally { button.disabled = false; }
+  });
+  const speakCustomOne = async (advisorId, text, accessToken) => {
+    const pc = new RTCPeerConnection();
+    const audio = document.createElement("audio");
+    audio.autoplay = true;
+    audio.playsInline = true;
+    audio.style.display = "none";
+    document.body.append(audio);
+    pc.ontrack = (event) => { audio.srcObject = event.streams[0]; };
+    pc.addTransceiver("audio", { direction:"recvonly" });
+    const channel = pc.createDataChannel("oai-events");
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    await new Promise((resolve, reject) => {
+      if (pc.iceGatheringState === "complete") return resolve();
+      const timer = setTimeout(() => reject(new Error("مهلت آماده‌سازی اتصال صوتی تمام شد.")), 12000);
+      pc.addEventListener("icegatheringstatechange", () => {
+        if (pc.iceGatheringState === "complete") { clearTimeout(timer); resolve(); }
+      });
+    });
+    const response = await fetch(SUPABASE_URL + "/functions/v1/" + FUNCTION_NAME, {
+      method:"POST",
+      headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+accessToken},
+      body:JSON.stringify({action:"create_council_live_session",advisor_id:advisorId,sdp:pc.localDescription.sdp})
+    });
+    const data = await response.json();
+    if (!response.ok) { pc.close(); audio.remove(); throw new Error(data.error || "اتصال صوتی مشاور برقرار نشد."); }
+    await pc.setRemoteDescription({type:"answer",sdp:data.sdp});
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("کانال صوتی آماده نشد.")), 12000);
+      channel.onopen = () => { clearTimeout(timer); resolve(); };
+      channel.onerror = () => { clearTimeout(timer); reject(new Error("خطای کانال صوتی.")); };
+    });
+    channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"متن زیر را دقیقاً و بدون هیچ توضیح اضافه با صدای طبیعی بخوان. فقط همین متن را بگو:\n"+text} ]}}));
+    channel.send(JSON.stringify({type:"response.create",response:{output_modalities:["audio"]}}));
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { pc.close(); audio.remove(); reject(new Error("پخش گفتار بیش از حد طول کشید.")); }, 90000);
+      channel.addEventListener("message", (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === "response.done") { clearTimeout(timer); resolve(); }
+          if (msg.type === "error") { clearTimeout(timer); reject(new Error(msg.error?.message || "خطای تولید صدا.")); }
+        } catch {}
+      });
+      pc.addEventListener("connectionstatechange", () => {
+        if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+          clearTimeout(timer); reject(new Error("اتصال صوتی قطع شد."));
+        }
+      });
+    });
+    pc.close();
+    audio.remove();
+  };
+  $("councilSpeakCustom")?.addEventListener("click", async () => {
+    if (!latest) { $("councilStatus").textContent = "ابتدا یک جلسه شورا تشکیل دهید."; return; }
+    const button = $("councilSpeakCustom");
+    button.disabled = true;
+    try {
+      const session = await getSession();
+      const utterances = latest.advisors.map(a => ({
+        id:a.id,
+        text:(personas[a.id]?.[0] || a.name) + ". " + a.assessment + ". ریسک کلیدی: " + a.key_risk
+      }));
+      utterances.push({id:"moderator",text:"جمع‌بندی مدیر جلسه. " + latest.moderator_summary});
+      for (let i=0;i<utterances.length;i++) {
+        $("councilStatus").textContent = "صدای اختصاصی " + (personas[utterances[i].id]?.[0] || "مدیر جلسه") + " — " + (i+1) + " از " + utterances.length;
+        await speakCustomOne(utterances[i].id === "moderator" ? "ava" : utterances[i].id, utterances[i].text, session.access_token);
+      }
+      $("councilStatus").textContent = "پخش صداهای اختصاصی پایان یافت.";
+    } catch (e) {
+      $("councilStatus").textContent = e.message || "پخش صدای اختصاصی ناموفق بود.";
+    } finally { button.disabled = false; }
+  });
   $("councilLoadHistory")?.addEventListener("click", async () => {
     const host = $("councilHistory");
     host.hidden = false;
