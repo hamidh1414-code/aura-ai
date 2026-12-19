@@ -16,6 +16,12 @@
     <p id="councilStatus" role="status" aria-live="polite"></p>
     <div id="councilResults"></div>
     <button id="councilSpeakAll" type="button" class="secondary" hidden>🔊 خواندن پاسخ‌ها با صدای دستگاه</button>
+    <section class="data-info" id="councilVoiceSettings">
+      <strong>تنظیم صدای مشاوران</strong>
+      <p>صداها از امکانات خود گوشی یا مرورگر انتخاب می‌شوند. اگر صدای فارسی جداگانه‌ای موجود نباشد، تفاوت لحن و زیر و بمی اعمال می‌شود؛ این جایگزین صدای اختصاصی تولیدشده نیست.</p>
+      <div id="councilVoiceSelectors"></div>
+      <p id="councilVoiceNotice" aria-live="polite"></p>
+    </section>
     <button id="councilLoadHistory" type="button" class="secondary">جلسات قبلی من</button>
     <div id="councilHistory" class="data-info" hidden></div>
     <button id="councilStopSpeech" type="button" class="secondary" hidden>توقف صدا</button>
@@ -206,28 +212,91 @@
     $("councilStatus").textContent = "در حال شنیدن…";
   });
 
+  const voiceIds = ["ava","nika","raha","mana","yalda"];
+  const voicePitch = { ava:1.04, nika:1.12, raha:0.94, mana:1.18, yalda:0.88 };
+  let deviceVoices = [];
+  const voiceStorageKey = "aura_council_voice_map_v1";
+  const getVoiceMap = () => {
+    try { return JSON.parse(localStorage.getItem(voiceStorageKey) || "{}"); } catch { return {}; }
+  };
+  const saveVoiceMap = (map) => {
+    try { localStorage.setItem(voiceStorageKey, JSON.stringify(map)); } catch {}
+  };
+  const refreshVoiceSelectors = () => {
+    if (!("speechSynthesis" in window)) {
+      $("councilVoiceNotice").textContent = "گفتار دستگاه در این مرورگر پشتیبانی نمی‌شود.";
+      return;
+    }
+    deviceVoices = speechSynthesis.getVoices();
+    const persian = deviceVoices.filter(v => /^fa([-_]|$)/i.test(v.lang));
+    const available = persian.length ? persian : deviceVoices;
+    const map = getVoiceMap();
+    const host = $("councilVoiceSelectors");
+    host.replaceChildren();
+    voiceIds.forEach((id, index) => {
+      const p = personas[id];
+      const label = document.createElement("label");
+      label.style.display = "block";
+      label.style.margin = "8px 0";
+      label.textContent = p[0] + " — " + p[1];
+      const select = document.createElement("select");
+      select.dataset.advisor = id;
+      select.style.width = "100%";
+      const auto = document.createElement("option");
+      auto.value = "";
+      auto.textContent = persian.length ? "انتخاب خودکار صدای فارسی" : "انتخاب خودکار صدای دستگاه";
+      select.append(auto);
+      available.forEach((v) => {
+        const option = document.createElement("option");
+        option.value = v.voiceURI;
+        option.textContent = v.name + " (" + v.lang + ")";
+        select.append(option);
+      });
+      if (map[id]) select.value = map[id];
+      else if (available.length) select.selectedIndex = Math.min(index + 1, available.length);
+      select.addEventListener("change", () => {
+        const next = getVoiceMap();
+        if (select.value) next[id] = select.value; else delete next[id];
+        saveVoiceMap(next);
+      });
+      label.append(select);
+      host.append(label);
+    });
+    const uniquePersian = new Set(persian.map(v => v.voiceURI)).size;
+    $("councilVoiceNotice").textContent = persian.length
+      ? (uniquePersian >= 5 ? "حداقل پنج صدای فارسی روی دستگاه شناسایی شد؛ می‌توانید برای هر مشاور صدای جدا انتخاب کنید." : "تعداد صداهای فارسی شناسایی‌شده: " + uniquePersian + ". ممکن است بعضی مشاوران از یک صدا استفاده کنند.")
+      : "صدای فارسی دستگاه پیدا نشد. در صورت انتخاب صدای دیگر، تلفظ فارسی ممکن است نامناسب باشد.";
+  };
+  if ("speechSynthesis" in window) {
+    refreshVoiceSelectors();
+    speechSynthesis.onvoiceschanged = refreshVoiceSelectors;
+  }
   $("councilSpeakAll")?.addEventListener("click", () => {
     if (!latest || !("speechSynthesis" in window)) { $("councilStatus").textContent = "قابلیت خواندن متن در این دستگاه در دسترس نیست."; return; }
     speechSynthesis.cancel();
-    const voices = speechSynthesis.getVoices();
-    const faVoice = voices.find(v => /^fa([-_]|$)/i.test(v.lang)) || null;
-    const utterances = [];
-    latest.advisors.forEach(a => {
-      const p = personas[a.id] || [a.name || "مشاور", "", ""];
-      utterances.push(p[0] + ". " + a.assessment + ". ریسک کلیدی: " + a.key_risk);
-    });
-    utterances.push("جمع‌بندی مدیر جلسه. " + latest.moderator_summary);
+    deviceVoices = speechSynthesis.getVoices();
+    const map = getVoiceMap();
+    const utterances = latest.advisors.map(a => ({
+      id:a.id,
+      text:(personas[a.id]?.[0] || a.name || "مشاور") + ". " + a.assessment + ". ریسک کلیدی: " + a.key_risk
+    }));
+    utterances.push({id:"moderator",text:"جمع‌بندی مدیر جلسه. " + latest.moderator_summary});
     let i = 0;
     const speakNext = () => {
-      if (i >= utterances.length) { $("councilStatus").textContent = "پخش گفتار پایان یافت."; return; }
-      const u = new SpeechSynthesisUtterance(utterances[i++]);
+      if (i >= utterances.length) { $("councilStatus").textContent = "پخش گفتار پایان یافت."; $("councilStopSpeech").hidden = true; return; }
+      const item = utterances[i++];
+      const u = new SpeechSynthesisUtterance(item.text);
       u.lang = "fa-IR";
-      if (faVoice) u.voice = faVoice;
-      u.rate = 0.94;
+      const selected = deviceVoices.find(v => v.voiceURI === map[item.id]);
+      const fallback = deviceVoices.find(v => /^fa([-_]|$)/i.test(v.lang)) || null;
+      const chosen = selected || fallback;
+      if (chosen) { u.voice = chosen; u.lang = chosen.lang || "fa-IR"; }
+      u.rate = item.id === "moderator" ? 0.96 : 0.93 + (voiceIds.indexOf(item.id) >= 0 ? voiceIds.indexOf(item.id) * 0.025 : 0);
+      u.pitch = voicePitch[item.id] || 1;
       u.onend = speakNext;
       u.onerror = speakNext;
       speechSynthesis.speak(u);
-      $("councilStatus").textContent = "در حال خواندن پاسخ " + i + " از " + utterances.length;
+      $("councilStatus").textContent = "در حال پخش صدای " + (personas[item.id]?.[0] || "مدیر جلسه") + " (" + i + " از " + utterances.length + ")";
     };
     speakNext();
     $("councilStopSpeech").hidden = false;
