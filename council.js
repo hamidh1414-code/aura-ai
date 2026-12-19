@@ -62,6 +62,33 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "ارتباط با شورای AURA ناموفق بود.");
       latest = data.council;
+      // Persist the session under the authenticated user's own Supabase identity.
+      const title = question.replace(/\s+/g, " ").slice(0, 170) || "جلسه شورای AURA";
+      const { data: sessionRow, error: sessionSaveError } = await db
+        .from("council_sessions")
+        .insert({ user_id: session.user.id, title, language: "fa", status: "completed", ended_at: new Date().toISOString() })
+        .select("id")
+        .single();
+      if (sessionSaveError) throw new Error("پاسخ شورا آماده شد، اما ذخیره جلسه ناموفق بود. مهاجرت پایگاه داده باید اعمال شود: " + sessionSaveError.message);
+      const sessionId = sessionRow.id;
+      const turnRows = [
+        { session_id: sessionId, user_id: session.user.id, turn_index: 0, speaker_id: "user", content: question.slice(0, 6000) },
+        ...latest.advisors.map((a, index) => ({
+          session_id: sessionId, user_id: session.user.id, turn_index: index + 1,
+          speaker_id: a.id, content: (a.assessment + "\nریسک کلیدی: " + a.key_risk).slice(0, 6000)
+        })),
+        { session_id: sessionId, user_id: session.user.id, turn_index: 6, speaker_id: "moderator", content: String(latest.moderator_summary).slice(0, 6000) }
+      ];
+      const { error: turnsSaveError } = await db.from("council_turns").insert(turnRows);
+      const { error: summarySaveError } = await db.from("council_summaries").insert({
+        session_id: sessionId, user_id: session.user.id,
+        decision_json: { disagreements: latest.disagreements || [], moderator_summary: latest.moderator_summary }
+      });
+      if (turnsSaveError || summarySaveError) {
+        $("councilStatus").textContent = "جلسه ساخته شد، اما بخشی از گزارش ذخیره نشد. مهاجرت پایگاه داده و دسترسی RLS را بررسی کنید.";
+      } else {
+        $("councilStatus").textContent = "جلسه و گزارش آن در حساب شما ذخیره شد.";
+      }
       const cards = latest.advisors.map((a) => {
         const p = personas[a.id] || [a.name || "مشاور", a.role || "", "✦"];
         return `<article class="feature" style="margin:10px 0"><h3>${p[2]} ${escapeHtml(p[0])}</h3><small>${escapeHtml(p[1])}</small><p style="line-height:2">${escapeHtml(a.assessment)}</p><p style="line-height:1.9"><strong>ریسک کلیدی:</strong> ${escapeHtml(a.key_risk)}</p></article>`;
