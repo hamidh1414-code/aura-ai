@@ -10,6 +10,9 @@ create table if not exists public.council_sessions (
   ended_at timestamptz
 );
 
+
+alter table public.council_sessions
+  add constraint council_sessions_id_user_unique unique (id, user_id);
 create table if not exists public.council_turns (
   id uuid primary key default gen_random_uuid(),
   session_id uuid not null references public.council_sessions(id) on delete cascade,
@@ -23,8 +26,6 @@ create table if not exists public.council_turns (
     references public.council_sessions(id, user_id) on delete cascade
 );
 
-alter table public.council_sessions
-  add constraint council_sessions_id_user_unique unique (id, user_id);
 
 create table if not exists public.council_summaries (
   id uuid primary key default gen_random_uuid(),
