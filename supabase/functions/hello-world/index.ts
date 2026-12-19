@@ -193,6 +193,66 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Create one short-lived GPT-Live WebRTC session for a saved council advisor voice.
+    if (body.action === "create_council_live_session") {
+      const advisorId = body.advisor_id;
+      const sdp = body.sdp;
+      if (!["ava","nika","raha","mana","yalda"].includes(String(advisorId))) {
+        return send({ error: "شناسه مشاور معتبر نیست." }, 400);
+      }
+      if (typeof sdp !== "string" || !sdp.trim() || sdp.length > 60000) {
+        return send({ error: "اطلاعات اتصال صوتی معتبر نیست." }, 400);
+      }
+      const { data: voiceRow, error: voiceLookupError } = await supabase
+        .schema("private")
+        .from("council_voice_catalog")
+        .select("voice_id,voice_name,voice_prompt")
+        .eq("advisor_id", advisorId)
+        .maybeSingle();
+      if (voiceLookupError) {
+        console.error("AURA council voice lookup failed:", voiceLookupError);
+        return send({ error: "فهرست صداها در دسترس نیست؛ مهاجرت و مجوزهای پایگاه داده را بررسی کنید." }, 503);
+      }
+      if (!voiceRow?.voice_id) {
+        return send({ error: "صدای اختصاصی این مشاور هنوز ساخته نشده است." }, 409);
+      }
+      const roleInstructions: Record<string,string> = {
+        ava: "You are Ava, the AURA strategy advisor.",
+        nika: "You are Nika, the AURA AI and technology advisor.",
+        raha: "You are Raha, the AURA market and economics advisor.",
+        mana: "You are Mana, the AURA marketing and sales advisor.",
+        yalda: "You are Yalda, the AURA finance and risk advisor."
+      };
+      const liveResponse = await fetch("https://api.openai.com/v1/live/sessions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${openaiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          session: {
+            model: "gpt-live-1.2",
+            instructions: roleInstructions[String(advisorId)] +
+              " Read the supplied Persian text aloud faithfully and naturally. Do not add, remove, summarize, reinterpret, or invent any words, numbers, names, or facts. Do not answer the text or continue a conversation. Speak only the exact text supplied by the application. This is AI-generated speech.",
+            audio: { output: { voice: { id: voiceRow.voice_id } } },
+            output_modalities: ["audio"],
+            store: false
+          },
+          transport: { type: "webrtc", sdp }
+        })
+      });
+      const liveData = await liveResponse.json();
+      if (!liveResponse.ok || typeof liveData?.transport?.sdp !== "string") {
+        console.error("AURA council Live session failed:", liveData?.error?.message || liveResponse.status);
+        return send({ error: "ساخت جلسه صوتی ناموفق بود. دسترسی GPT-Live و اعتبار API را بررسی کنید." }, 502);
+      }
+      return send({
+        session_id: liveData.session?.id || null,
+        sdp: liveData.transport.sdp,
+        advisor_id: advisorId
+      }, 201);
+    }
+
     // Authenticated Realtime voice: mint a short-lived client secret; never expose the project API key.
     if (body.action === "create_realtime_session") {
       const realtimeResponse = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
