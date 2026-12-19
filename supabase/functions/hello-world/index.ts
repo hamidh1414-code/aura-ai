@@ -203,7 +203,14 @@ Deno.serve(async (req) => {
       if (typeof sdp !== "string" || !sdp.trim() || sdp.length > 60000) {
         return send({ error: "اطلاعات اتصال صوتی معتبر نیست." }, 400);
       }
-      const { data: voiceRow, error: voiceLookupError } = await supabase
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceRoleKey) {
+        return send({ error: "کلید مدیریتی سرور تنظیم نشده است." }, 503);
+      }
+      const voiceAdminDb = createClient(supabaseUrl, serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data: voiceRow, error: voiceLookupError } = await voiceAdminDb
         .schema("private")
         .from("council_voice_catalog")
         .select("voice_id,voice_name,voice_prompt")
