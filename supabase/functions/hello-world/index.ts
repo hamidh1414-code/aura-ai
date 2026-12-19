@@ -117,6 +117,82 @@ Deno.serve(async (req) => {
     } catch {
       return send({ error: "ساختار درخواست معتبر نیست." }, 400);
     }
+    // Admin-only creation of five original prompt-generated GPT-Live voices.
+    // Prompt-created voices are for GPT-Live only (not the legacy Realtime API).
+    if (body.action === "create_council_voices") {
+      const adminEmails = (Deno.env.get("AURA_ADMIN_EMAILS") || "")
+        .split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+      const userEmail = (authData.user.email || "").toLowerCase();
+      if (!userEmail || !adminEmails.includes(userEmail)) {
+        return send({ error: "ساخت صداها فقط برای مدیر سامانه مجاز است." }, 403);
+      }
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceRoleKey) {
+        return send({ error: "کلید مدیریتی سرور تنظیم نشده است." }, 503);
+      }
+      const adminDb = createClient(supabaseUrl, serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const catalog = adminDb.schema("private").from("council_voice_catalog");
+      const profiles = [
+        { id:"ava", name:"AURA Ava Persian", prompt:"An original fictional adult feminine voice speaking natural contemporary Iranian Persian (fa-IR). Medium-low pitch, confident clear resonance, smooth focused timbre, measured executive cadence, crisp consonants and compact phrase endings. Warm authority without sounding stern, theatrical, synthetic, or like a news announcer. Neutral educated Iranian Persian pronunciation, subtle conversational naturalness. Composed and decisive.", script_hint:"سلام. من آوا هستم. اول هدف را روشن می‌کنیم، بعد گزینه‌ها را با معیار درآمد، زمان و امکان اجرا می‌سنجیم. تصمیم خوب تصمیمی است که بتوان آن را در عمل اجرا و نتیجه‌اش را اندازه‌گیری کرد." },
+        { id:"nika", name:"AURA Nika Persian", prompt:"An original fictional adult feminine voice speaking natural contemporary Iranian Persian (fa-IR). Medium pitch, bright clean timbre, precise articulation, even rhythm, slightly quicker delivery for technical explanations while keeping every word distinct. Calm, intelligent and curious, never robotic or overly clipped. Neutral educated Iranian Persian pronunciation.", script_hint:"سلام، من نیکا هستم. قبل از انتخاب فناوری، باید مسئله را دقیق تعریف کنیم. بعد معماری، امنیت، زمان اجرا و هزینه نگهداری را بررسی می‌کنیم تا راه‌حل واقعاً قابل ساخت باشد." },
+        { id:"raha", name:"AURA Raha Persian", prompt:"An original fictional adult feminine voice speaking natural contemporary Iranian Persian (fa-IR). Medium-low pitch, soft slightly husky texture, thoughtful slower cadence, grounded analytical delivery with natural pauses before important figures. Clear consonants and warm but skeptical presence. Neutral Iranian Persian pronunciation; no theatrical or exaggerated regional accent.", script_hint:"سلام، من رها هستم. برای قضاوت درباره یک بازار، تعریف و هیجان کافی نیست. باید مشتری واقعی، قدرت خرید، قیمت رقیب و شواهد فروش را ببینیم. هرجا داده نداریم، صریح می‌گوییم هنوز نمی‌دانیم." },
+        { id:"mana", name:"AURA Mana Persian", prompt:"An original fictional adult feminine voice speaking natural contemporary Iranian Persian (fa-IR). Medium-high pitch, lively warm timbre, agile connected speech, expressive but controlled intonation, friendly energy and natural conversational rhythm. Slightly colloquial while remaining clear and professional. No advertising-announcer exaggeration or childish tone.", script_hint:"سلام، من مانا هستم. مشتری باید در چند ثانیه بفهمد چه ارزشی می‌گیرد و چرا باید به ما اعتماد کند. پیام را ساده می‌کنیم، پیشنهاد را روشن می‌گوییم و نتیجه تبلیغ را با فروش واقعی می‌سنجیم." },
+        { id:"yalda", name:"AURA Yalda Persian", prompt:"An original fictional adult feminine voice speaking natural contemporary Iranian Persian (fa-IR). Medium-low pitch, warm rounded timbre, calm deliberate pace, precise numbers and clear pauses between amounts. Reassuring but cautious, mature and composed. Neutral educated Iranian Persian pronunciation with clean word endings; never dramatic or overly slow.", script_hint:"سلام، من یلدا هستم. قبل از خرج‌کردن سرمایه، جریان نقدی و بدترین سناریو را حساب می‌کنیم. سود روی کاغذ کافی نیست؛ پول باید در زمان درست به حساب برسد و تعهدات قابل پرداخت باشند." }
+      ];
+      const results = [];
+      for (const profile of profiles) {
+        const { data: existing, error: lookupError } = await catalog
+          .select("advisor_id,voice_id,voice_name")
+          .eq("advisor_id", profile.id)
+          .maybeSingle();
+        if (lookupError) {
+          console.error("AURA council voice catalog read failed:", lookupError);
+          return send({ error: "فهرست صداهای شورا در دسترس نیست؛ مهاجرت پایگاه داده را بررسی کنید." }, 503);
+        }
+        if (existing?.voice_id) {
+          results.push({ advisor_id: profile.id, name: profile.name, status: "already_exists" });
+          continue;
+        }
+        const voiceResponse = await fetch("https://api.openai.com/v1/audio/voices", {
+          method: "POST",
+          headers: { "Authorization": `Bearer ${openaiKey}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "prompt",
+            name: profile.name,
+            prompt: profile.prompt,
+            script_hint: profile.script_hint,
+            model: "auto"
+          })
+        });
+        const voiceData = await voiceResponse.json();
+        if (!voiceResponse.ok || typeof voiceData.id !== "string") {
+          console.error("AURA custom voice creation failed for", profile.id, voiceData?.error?.message || voiceResponse.status);
+          return send({
+            error: "ساخت صدای " + profile.id + " ناموفق بود. دسترسی Custom Voices و مجوز api.voices.write را بررسی کنید.",
+            completed: results
+          }, 502);
+        }
+        const { error: saveVoiceError } = await catalog.upsert({
+          advisor_id: profile.id,
+          voice_id: voiceData.id,
+          voice_name: profile.name,
+          voice_prompt: profile.prompt,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "advisor_id" });
+        if (saveVoiceError) {
+          console.error("AURA council voice catalog write failed:", saveVoiceError);
+          return send({ error: "صدا ساخته شد اما شناسه آن ذخیره نشد؛ برای جلوگیری از ساخت تکراری، بررسی مدیریتی لازم است.", completed: results }, 503);
+        }
+        results.push({ advisor_id: profile.id, name: profile.name, status: "created" });
+      }
+      return send({
+        message: "فهرست پنج صدای اختصاصی GPT-Live آماده است؛ کیفیت فارسی باید در جلسه آزمایشی شنیده و ارزیابی شود.",
+        voices: results
+      });
+    }
+
     // Authenticated Realtime voice: mint a short-lived client secret; never expose the project API key.
     if (body.action === "create_realtime_session") {
       const realtimeResponse = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
