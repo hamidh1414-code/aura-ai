@@ -137,27 +137,33 @@
     await new Promise((resolve, reject) => {
       let gotAudio = false;
       let silenceTimer = null;
-      const failTimer = setTimeout(() => reject(new Error("پخش گفتار بیش از حد طول کشید.")), 90000);
-      const finish = () => {
+      let frame = null;
+      let context = null;
+      let settled = false;
+      const failTimer = setTimeout(() => settle(new Error("پخش گفتار بیش از حد طول کشید.")), 90000);
+      const cleanup = () => {
         clearTimeout(failTimer);
         if (silenceTimer) clearTimeout(silenceTimer);
-        resolve();
+        if (frame) cancelAnimationFrame(frame);
+        if (context) context.close().catch(() => {});
+      };
+      const settle = (error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (error) reject(error); else resolve();
       };
       const stream = audio.srcObject;
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      let context = null;
-      let analyser = null;
-      let source = null;
-      let frame = null;
       try {
         if (AudioContextClass && stream) {
           context = new AudioContextClass();
-          analyser = context.createAnalyser();
+          const analyser = context.createAnalyser();
           analyser.fftSize = 512;
-          source = context.createMediaStreamSource(stream);
-          source.connect(analyser);
+          context.createMediaStreamSource(stream).connect(analyser);
           const samples = new Uint8Array(analyser.fftSize);
           const monitor = () => {
+            if (settled) return;
             analyser.getByteTimeDomainData(samples);
             let sum = 0;
             for (const sample of samples) { const v = (sample - 128) / 128; sum += v*v; }
@@ -166,7 +172,7 @@
               gotAudio = true;
               if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
             } else if (gotAudio && !silenceTimer) {
-              silenceTimer = setTimeout(finish, 1400);
+              silenceTimer = setTimeout(() => settle(), 1400);
             }
             frame = requestAnimationFrame(monitor);
           };
@@ -177,26 +183,20 @@
         try {
           const msg = JSON.parse(event.data);
           if (msg.type === "response.done") {
-            if (gotAudio) finish();
-            else setTimeout(finish, 1800);
+            if (gotAudio) {
+              if (!silenceTimer) silenceTimer = setTimeout(() => settle(), 1400);
+            } else {
+              setTimeout(() => settle(), 1800);
+            }
           }
-          if (msg.type === "error") reject(new Error(msg.error?.message || "خطای تولید صدا."));
+          if (msg.type === "error") settle(new Error(msg.error?.message || "خطای تولید صدا."));
         } catch {}
       });
       pc.addEventListener("connectionstatechange", () => {
         if (pc.connectionState === "failed" || pc.connectionState === "closed") {
-          reject(new Error("اتصال صوتی قطع شد."));
+          settle(new Error("اتصال صوتی قطع شد."));
         }
       });
-      const cleanup = () => {
-        if (frame) cancelAnimationFrame(frame);
-        if (context) context.close().catch(() => {});
-      };
-      const originalFinish = finish;
-      // Clean up audio monitoring after either normal completion or an error.
-      const cleanupTimer = setInterval(() => {
-        if (pc.connectionState === "closed") { cleanup(); clearInterval(cleanupTimer); }
-      }, 500);
     });
     pc.close();
     audio.remove();
