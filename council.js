@@ -130,10 +130,34 @@
     if (!response.ok) { pc.close(); audio.remove(); throw new Error(data.error || "اتصال صوتی مشاور برقرار نشد."); }
     await pc.setRemoteDescription({type:"answer",sdp:data.sdp});
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("کانال صوتی آماده نشد.")), 12000);
-      channel.onopen = () => { clearTimeout(timer); resolve(); };
+      const timer = setTimeout(() => reject(new Error("جلسه صوتی آماده نشد.")), 15000);
+      let opened = false;
+      let started = false;
+      const finish = () => {
+        if (opened && started) { clearTimeout(timer); resolve(); }
+      };
+      channel.onopen = () => { opened = true; finish(); };
       channel.onerror = () => { clearTimeout(timer); reject(new Error("خطای کانال صوتی.")); };
+      channel.addEventListener("message", function onStarted(event) {
+        try {
+          const message = JSON.parse(event.data);
+          if (message.type === "session.started") {
+            started = true;
+            channel.removeEventListener("message", onStarted);
+            finish();
+          } else if (message.type === "error") {
+            clearTimeout(timer);
+            channel.removeEventListener("message", onStarted);
+            reject(new Error(message.error?.message || "آغاز جلسه صوتی ناموفق بود."));
+          }
+        } catch {}
+      });
     });
+    channel.send(JSON.stringify({
+      type:"conversation.item.create",
+      item:{type:"message",role:"user",content:[{type:"input_text",text:"متن زیر را دقیقاً به فارسی ایران بخوان و هیچ توضیحی اضافه نکن: " + text}]}
+    }));
+    channel.send(JSON.stringify({type:"response.create",response:{output_modalities:["audio"]}}));
     await new Promise((resolve, reject) => {
       let gotAudio = false;
       let silenceTimer = null;
