@@ -117,6 +117,30 @@ Deno.serve(async (req) => {
     } catch {
       return send({ error: "ساختار درخواست معتبر نیست." }, 400);
     }
+    // Return only the caller's admin status; never expose the allowlist.
+    if (body.action === "check_council_voice_admin") {
+      const adminEmails = (Deno.env.get("AURA_ADMIN_EMAILS") || "")
+        .split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+      const userEmail = (authData.user.email || "").toLowerCase();
+      return send({ is_admin: !!userEmail && adminEmails.includes(userEmail) });
+    }
+
+    // Return readiness flags only; voice IDs remain server-side.
+    if (body.action === "list_council_voice_status") {
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!serviceRoleKey) return send({ error: "کلید مدیریتی سرور تنظیم نشده است." }, 503);
+      const adminDb = createClient(supabaseUrl, serviceRoleKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      const { data, error } = await adminDb.schema("private")
+        .from("council_voice_catalog").select("advisor_id");
+      if (error) {
+        console.error("AURA council voice status lookup failed:", error);
+        return send({ error: "وضعیت صداهای اختصاصی در دسترس نیست." }, 503);
+      }
+      return send({ ready_advisors: (data || []).map((row) => row.advisor_id) });
+    }
+
     // Admin-only creation of five original prompt-generated GPT-Live voices.
     // Prompt-created voices are for GPT-Live only (not the legacy Realtime API).
     if (body.action === "create_council_voices") {
