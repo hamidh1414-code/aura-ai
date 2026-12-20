@@ -221,11 +221,15 @@ Deno.serve(async (req) => {
     if (body.action === "create_council_live_session") {
       const advisorId = body.advisor_id;
       const sdp = body.sdp;
+      const spokenText = typeof body.text === "string" ? body.text.trim() : "";
       if (!["ava","nika","raha","mana","yalda"].includes(String(advisorId))) {
         return send({ error: "شناسه مشاور معتبر نیست." }, 400);
       }
       if (typeof sdp !== "string" || !sdp.trim() || sdp.length > 60000) {
         return send({ error: "اطلاعات اتصال صوتی معتبر نیست." }, 400);
+      }
+      if (!spokenText || spokenText.length > 6000) {
+        return send({ error: "متن گفتار خالی یا بیش از حد مجاز است." }, 400);
       }
       const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
       if (!serviceRoleKey) {
@@ -264,7 +268,14 @@ Deno.serve(async (req) => {
           session: {
             model: "gpt-live-1.2",
             instructions: roleInstructions[String(advisorId)] +
-              " Read the supplied Persian text aloud faithfully and naturally. Do not add, remove, summarize, reinterpret, or invent any words, numbers, names, or facts. Do not answer the text or continue a conversation. Speak only the exact text supplied by the application. This is AI-generated speech.",
+              " Read the user message aloud faithfully and naturally in Iranian Persian. Do not add, remove, summarize, reinterpret, or invent any words, numbers, names, or facts. Do not answer the message or continue a conversation. Speak only the exact text supplied by the application. Begin reading immediately when the session starts. This is AI-generated speech.",
+            input: [
+              {
+                type: "message",
+                role: "user",
+                content: [{ type: "input_text", text: spokenText }]
+              }
+            ],
             audio: { output: { voice: { id: voiceRow.voice_id } } },
             output_modalities: ["audio"],
             store: false
