@@ -1,48 +1,61 @@
 # AURA AI Council — Release Checklist
 
-This checklist is for the repository owner/operator. Do not mark the council as live until every item is verified.
+Do not mark the council as live until deployment and end-to-end audio tests pass.
 
-## Code now present on main
+## Implemented in the repository
 
-- `council.js`: five-advisor room UI, typed prompt, optional browser speech recognition, device speech playback.
-- `index.html`: loads the council module inside the signed-in chat area.
-- `supabase/functions/hello-world/index.ts`: authenticated `council_turn` action returning five structured advisor assessments and moderator synthesis.
-- `docs/voice-council-spec.md`: product and security specification.
+- Five fictional adult feminine advisor personas: Ava (strategy), Nika (technology), Raha (market), Mana (sales/marketing), and Yalda (finance/risk).
+- Text council flow, five structured assessments, disagreements, and moderator summary.
+- Council session persistence and history UI.
+- Admin-gated prompt-to-voice creation through the server; voice IDs remain in the private Supabase schema.
+- Authenticated GPT-Live WebRTC session creation for sequential advisor playback.
+- Browser/device speech fallback and a stop control.
 
-## Deployment
+## Voice capability limits
 
-The repository changes alone do not deploy the Supabase Edge Function. From an authenticated Supabase CLI environment:
+- Prompt-generated custom voices are supported by GPT-Live, not the Realtime or legacy Speech endpoints.
+- OpenAI documents prompt-generated custom voices as supporting English accents. Persian pronunciation and the five voices' distinction are not guaranteed; they must be auditioned in Persian before release.
+- The API returns voice metadata and an ID, not preview audio. Voice creation is free, but using voices in GPT-Live sessions is billed at regular session rates.
+- Voices are synthetic and must be disclosed as AI-generated. Do not imitate real people.
+- Current playback uses one separate Live session per advisor in sequence, plus Ava for the moderator summary. This is not a simultaneous five-way voice conference.
 
-```bash
-supabase link --project-ref twthxdbjuirhmrzabavn
-supabase functions deploy hello-world
-```
+## Supabase deployment prerequisites
 
-Keep `OPENAI_API_KEY` configured as a Supabase Edge Function secret. Never put it in browser code.
+1. Apply migrations in order:
+   - `supabase/migrations/20261219000100_council_sessions.sql`
+   - `supabase/migrations/20261219000200_private_council_voice_catalog.sql`
+2. Set Edge Function secrets:
+   - `OPENAI_API_KEY`
+   - `AURA_ADMIN_EMAILS` — comma-separated allowlist of administrator login emails, lowercase preferred.
+   - Ensure `SUPABASE_SERVICE_ROLE_KEY` is available to the Edge Function runtime.
+3. Deploy the function:
+   ```bash
+   supabase link --project-ref twthxdbjuirhmrzabavn
+   supabase functions deploy hello-world
+   ```
+4. Publish the static site from the configured GitHub Pages source.
 
-The static site must also be published from the configured GitHub Pages source. Verify the Pages deployment after pushing; do not assume a successful Git commit means the website is updated.
+Never place the OpenAI API key or service-role key in browser code.
 
-## Smoke tests
+## Required end-to-end tests
 
-1. Open AURA and sign in.
-2. Confirm the council button appears inside the signed-in chat.
-3. Submit a Persian business question.
-4. Confirm five distinct advisor cards appear, each with a risk statement.
-5. Confirm the moderator summary and disagreement section appear.
-6. Try the microphone button. If the browser does not support Persian speech recognition, type the question instead.
-7. Try device speech playback. Browser speech synthesis may expose only one Persian voice; this is a temporary playback fallback, not five separate generated voices.
-8. Confirm ordinary AURA chat still works.
-9. Confirm an unauthenticated request to `council_turn` is rejected.
-10. Check Supabase function logs for errors and verify usage metering behavior.
+1. Sign in as an allowlisted administrator and confirm only that account sees the voice-creation control.
+2. Create the five prompt voices once; confirm all five IDs are stored in `private.council_voice_catalog`.
+3. Sign in as a normal user and confirm the custom playback control appears when all five voices are ready.
+4. Ask a Persian question and confirm all five text assessments and the moderator summary appear.
+5. Play the five advisors in order and verify each voice, Persian intelligibility, and that no advisor is skipped or overlapped.
+6. Stop playback midway and verify the audio connection closes and the next advisor does not start.
+7. Test a failed API request, missing voice, expired login, and unavailable network; show a useful error without leaving the UI stuck.
+8. Verify ordinary AURA chat and the existing council history still work.
+9. Review Supabase function logs and OpenAI usage/cost after the test.
 
-## Not yet delivered
+## Not verified yet
 
-- Five independently generated Persian voices.
-- Guaranteed distinct accents/voice identities.
-- Native realtime multi-party audio conversation.
-- Persisted council session transcripts and saved decision reports.
-- Verified deployment to GitHub Pages and Supabase production.
+- Supabase migrations applied to the live project.
+- Edge Function deployed with the required secrets.
+- GitHub Pages deployment of the latest commit.
+- Actual creation or audition of the five voices.
+- Persian voice quality, latency, sequential playback, and stop behavior on the target Android device.
+- Production readiness.
 
-## Voice architecture decision
-
-Do not build a new integration on the legacy Speech API models `tts-1`, `tts-1-hd`, or `gpt-4o-mini-tts`: official documentation says they are scheduled to shut down on 2027-01-06. Evaluate the current GPT-Live/Realtime path and test Persian quality, voice selection, interruption, latency, and cost before selecting the production voice architecture.
+A successful GitHub commit is not evidence that Supabase or GitHub Pages has deployed successfully.
