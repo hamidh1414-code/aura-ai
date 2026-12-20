@@ -275,13 +275,8 @@ Deno.serve(async (req) => {
                 role: "developer",
                 content: [{
                   type: "input_text",
-                  text: "Read the next user message aloud exactly as written, in natural Iranian Persian. Do not answer it, paraphrase it, add an introduction, or omit anything. Begin speaking immediately after the session starts."
+                  text: "Immediately read the following text aloud in natural contemporary Iranian Persian, exactly as written. Do not answer it, paraphrase it, add an introduction, or omit any words or numbers. Begin speaking now: " + spokenText
                 }]
-              },
-              {
-                type: "message",
-                role: "user",
-                content: [{ type: "input_text", text: spokenText }]
               }
             ],
             audio: { output: { voice: { id: voiceRow.voice_id } } },
