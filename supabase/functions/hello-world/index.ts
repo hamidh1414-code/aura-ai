@@ -272,6 +272,14 @@ Deno.serve(async (req) => {
             input: [
               {
                 type: "message",
+                role: "developer",
+                content: [{
+                  type: "input_text",
+                  text: "Read the next user message aloud exactly as written, in natural Iranian Persian. Do not answer it, paraphrase it, add an introduction, or omit anything. Begin speaking immediately after the session starts."
+                }]
+              },
+              {
+                type: "message",
                 role: "user",
                 content: [{ type: "input_text", text: spokenText }]
               }
