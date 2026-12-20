@@ -96,8 +96,11 @@
       $("councilStatus").textContent = e.message || "خطای ساخت صداها.";
     } finally { button.disabled = false; }
   });
+  let activeCustomPeer = null;
   const speakCustomOne = async (advisorId, text, accessToken) => {
     const pc = new RTCPeerConnection();
+    activeCustomPeer = pc;
+    $("councilStopSpeech").hidden = false;
     const audio = document.createElement("audio");
     audio.autoplay = true;
     audio.playsInline = true;
@@ -118,17 +121,31 @@
     const response = await fetch(SUPABASE_URL + "/functions/v1/" + FUNCTION_NAME, {
       method:"POST",
       headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+accessToken},
-      body:JSON.stringify({action:"create_council_live_session",advisor_id:advisorId,sdp:pc.localDescription.sdp})
+      body:JSON.stringify({action:"create_council_live_session",advisor_id:advisorId,sdp:pc.localDescription.sdp,text})
     });
     const data = await response.json();
     if (!response.ok) { pc.close(); audio.remove(); throw new Error(data.error || "اتصال صوتی مشاور برقرار نشد."); }
     await pc.setRemoteDescription({type:"answer",sdp:data.sdp});
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("کانال صوتی آماده نشد.")), 12000);
-      channel.onopen = () => { clearTimeout(timer); resolve(); };
+      const onMessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.type === "session.started") {
+            clearTimeout(timer);
+            channel.removeEventListener("message", onMessage);
+            resolve();
+          }
+          if (msg.type === "error") {
+            clearTimeout(timer);
+            channel.removeEventListener("message", onMessage);
+            reject(new Error(msg.error?.message || "خطای آغاز جلسه صوتی."));
+          }
+        } catch {}
+      };
+      channel.addEventListener("message", onMessage);
       channel.onerror = () => { clearTimeout(timer); reject(new Error("خطای کانال صوتی.")); };
     });
-    channel.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text:"متن زیر را دقیقاً و بدون هیچ توضیح اضافه با صدای طبیعی بخوان. فقط همین متن را بگو:\n"+text} ]}}));
     channel.send(JSON.stringify({type:"response.create",response:{output_modalities:["audio"]}}));
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => { pc.close(); audio.remove(); reject(new Error("پخش گفتار بیش از حد طول کشید.")); }, 90000);
@@ -147,6 +164,8 @@
     });
     pc.close();
     audio.remove();
+    if (activeCustomPeer === pc) activeCustomPeer = null;
+    $("councilStopSpeech").hidden = true;
   };
   $("councilSpeakCustom")?.addEventListener("click", async () => {
     if (!latest) { $("councilStatus").textContent = "ابتدا یک جلسه شورا تشکیل دهید."; return; }
