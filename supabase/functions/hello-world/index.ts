@@ -266,19 +266,9 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({
           session: {
-            model: "gpt-live-1.2",
+            model: "gpt-live-1.1",
             instructions: roleInstructions[String(advisorId)] +
-              " Read the user message aloud faithfully and naturally in Iranian Persian. Do not add, remove, summarize, reinterpret, or invent any words, numbers, names, or facts. Do not answer the message or continue a conversation. Speak only the exact text supplied by the application. Begin reading immediately when the session starts. This is AI-generated speech.",
-            input: [
-              {
-                type: "message",
-                role: "developer",
-                content: [{
-                  type: "input_text",
-                  text: "Immediately read the following text aloud in natural contemporary Iranian Persian, exactly as written. Do not answer it, paraphrase it, add an introduction, or omit any words or numbers. Begin speaking now: " + spokenText
-                }]
-              }
-            ],
+              " Read user-provided text aloud faithfully and naturally in Iranian Persian. Do not answer it or add commentary. This is AI-generated speech. " + voiceRow.voice_prompt,
             audio: { output: { voice: { id: voiceRow.voice_id } } },
             output_modalities: ["audio"],
             store: false
