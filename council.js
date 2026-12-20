@@ -49,6 +49,33 @@
     if (!session) throw new Error("ابتدا وارد حساب شوید.");
     return session;
   };
+
+  const callCouncilAction = async (action, extra = {}) => {
+    const session = await getSession();
+    const response = await fetch(SUPABASE_URL + "/functions/v1/" + FUNCTION_NAME, {
+      method:"POST",
+      headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},
+      body:JSON.stringify({action,...extra})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "درخواست انجام نشد.");
+    return { data, session };
+  };
+  const refreshCouncilVoiceAccess = async () => {
+    try {
+      const { data } = await callCouncilAction("check_council_voice_admin");
+      $("councilCreateVoices").hidden = !data.is_admin;
+    } catch { $("councilCreateVoices").hidden = true; }
+    try {
+      const { data } = await callCouncilAction("list_council_voice_status");
+      customVoiceReady = ["ava","nika","raha","mana","yalda"].every(id => (data.ready_advisors || []).includes(id));
+      $("councilSpeakCustom").hidden = !customVoiceReady;
+    } catch {
+      customVoiceReady = false;
+      $("councilSpeakCustom").hidden = true;
+    }
+  };
+  refreshCouncilVoiceAccess();
   $("councilCreateVoices")?.addEventListener("click", async () => {
     const button = $("councilCreateVoices");
     if (!confirm("ساخت حداکثر پنج صدای اختصاصی با API انجام می‌شود و ممکن است هزینه داشته باشد. ادامه می‌دهید؟")) return;
@@ -64,7 +91,7 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "ساخت صداها ناموفق بود.");
       $("councilStatus").textContent = data.message + " " + (data.voices || []).map(v => v.advisor_id + ": " + v.status).join("، ");
-      $("councilSpeakCustom").hidden = false;
+      await refreshCouncilVoiceAccess();
     } catch (e) {
       $("councilStatus").textContent = e.message || "خطای ساخت صداها.";
     } finally { button.disabled = false; }
@@ -402,5 +429,10 @@
     speakNext();
     $("councilStopSpeech").hidden = false;
   });
-  $("councilStopSpeech")?.addEventListener("click", () => { speechSynthesis.cancel(); $("councilStatus").textContent = "پخش صدا متوقف شد."; });
+  $("councilStopSpeech")?.addEventListener("click", () => {
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if (activeCustomPeer) { activeCustomPeer.close(); activeCustomPeer = null; }
+    $("councilStopSpeech").hidden = true;
+    $("councilStatus").textContent = "پخش صدا متوقف شد.";
+  });
 })();
