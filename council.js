@@ -10,13 +10,13 @@
       <div><h2 style="margin-bottom:4px">اتاق شورای پنج‌بانوی AURA</h2><small>پنج دیدگاه مستقل؛ یک جمع‌بندی اجرایی</small></div>
       <button type="button" id="councilClose" class="secondary" style="width:auto">بستن</button>
     </div>
-    <p class="privacy-notice">جلسه آزمایشی متنی است. برای شنیدن پاسخ‌ها می‌توانید از قابلیت گفتار دستگاه استفاده کنید؛ اگر صدای فارسی روی دستگاه موجود نباشد، متن همچنان نمایش داده می‌شود.</p>
+    <p class="privacy-notice">جلسه شورا ابتدا به‌صورت متنی انجام می‌شود. پخش صوتی فعلی پاسخ‌ها را نوبتی می‌خواند و هنوز گفت‌وگوی زنده و هم‌زمان پنج‌نفره نیست. متن پاسخ‌ها همیشه در دسترس می‌ماند.</p>
     <textarea id="councilQuestion" rows="4" maxlength="4000" placeholder="موضوع جلسه را بنویسید؛ مثلاً بهترین مسیر درآمدی برای شش ماه آینده چیست؟"></textarea>
     <div class="row"><button id="councilAsk" type="button">شروع جلسه شورا</button><button id="councilMic" type="button" class="secondary">🎙 گفتن سؤال</button></div>
     <p id="councilStatus" role="status" aria-live="polite"></p>
     <div id="councilResults"></div>
-    <button id="councilSpeakAll" type="button" class="secondary" hidden>🔊 خواندن پاسخ‌ها با صدای دستگاه</button>
-    <button id="councilSpeakCustom" type="button" hidden>🎧 پخش با صدای اختصاصی مشاوران</button>
+    <button id="councilSpeakAll" type="button" class="secondary" hidden>🔊 پخش نوبتی پاسخ‌ها با صدای دستگاه</button>
+    <button id="councilSpeakCustom" type="button" hidden>🎧 پخش نوبتی با صدای اختصاصی مشاوران</button>
     <button id="councilCreateVoices" type="button" class="secondary" hidden>ساخت پنج صدای اختصاصی (مدیر)</button>
     <section class="data-info" id="councilVoiceSettings">
       <strong>تنظیم صدای مشاوران</strong>
