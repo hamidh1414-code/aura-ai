@@ -106,7 +106,10 @@
     audio.playsInline = true;
     audio.style.display = "none";
     document.body.append(audio);
-    pc.ontrack = (event) => { audio.srcObject = event.streams[0]; };
+    pc.ontrack = (event) => {
+      audio.srcObject = event.streams[0];
+      audio.play().catch(() => {});
+    };
     pc.addTransceiver("audio", { direction:"recvonly" });
     const channel = pc.createDataChannel("oai-events");
     const offer = await pc.createOffer();
@@ -128,39 +131,72 @@
     await pc.setRemoteDescription({type:"answer",sdp:data.sdp});
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error("کانال صوتی آماده نشد.")), 12000);
-      const onMessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data);
-          if (msg.type === "session.started") {
-            clearTimeout(timer);
-            channel.removeEventListener("message", onMessage);
-            resolve();
-          }
-          if (msg.type === "error") {
-            clearTimeout(timer);
-            channel.removeEventListener("message", onMessage);
-            reject(new Error(msg.error?.message || "خطای آغاز جلسه صوتی."));
-          }
-        } catch {}
-      };
-      channel.addEventListener("message", onMessage);
+      channel.onopen = () => { clearTimeout(timer); resolve(); };
       channel.onerror = () => { clearTimeout(timer); reject(new Error("خطای کانال صوتی.")); };
     });
-    channel.send(JSON.stringify({type:"response.create",response:{output_modalities:["audio"]}}));
     await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { pc.close(); audio.remove(); reject(new Error("پخش گفتار بیش از حد طول کشید.")); }, 90000);
+      let gotAudio = false;
+      let silenceTimer = null;
+      const failTimer = setTimeout(() => reject(new Error("پخش گفتار بیش از حد طول کشید.")), 90000);
+      const finish = () => {
+        clearTimeout(failTimer);
+        if (silenceTimer) clearTimeout(silenceTimer);
+        resolve();
+      };
+      const stream = audio.srcObject;
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      let context = null;
+      let analyser = null;
+      let source = null;
+      let frame = null;
+      try {
+        if (AudioContextClass && stream) {
+          context = new AudioContextClass();
+          analyser = context.createAnalyser();
+          analyser.fftSize = 512;
+          source = context.createMediaStreamSource(stream);
+          source.connect(analyser);
+          const samples = new Uint8Array(analyser.fftSize);
+          const monitor = () => {
+            analyser.getByteTimeDomainData(samples);
+            let sum = 0;
+            for (const sample of samples) { const v = (sample - 128) / 128; sum += v*v; }
+            const rms = Math.sqrt(sum / samples.length);
+            if (rms > 0.012) {
+              gotAudio = true;
+              if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; }
+            } else if (gotAudio && !silenceTimer) {
+              silenceTimer = setTimeout(finish, 1400);
+            }
+            frame = requestAnimationFrame(monitor);
+          };
+          context.resume().then(monitor).catch(() => {});
+        }
+      } catch {}
       channel.addEventListener("message", (event) => {
         try {
           const msg = JSON.parse(event.data);
-          if (msg.type === "response.done") { clearTimeout(timer); resolve(); }
-          if (msg.type === "error") { clearTimeout(timer); reject(new Error(msg.error?.message || "خطای تولید صدا.")); }
+          if (msg.type === "response.done") {
+            if (gotAudio) finish();
+            else setTimeout(finish, 1800);
+          }
+          if (msg.type === "error") reject(new Error(msg.error?.message || "خطای تولید صدا."));
         } catch {}
       });
       pc.addEventListener("connectionstatechange", () => {
         if (pc.connectionState === "failed" || pc.connectionState === "closed") {
-          clearTimeout(timer); reject(new Error("اتصال صوتی قطع شد."));
+          reject(new Error("اتصال صوتی قطع شد."));
         }
       });
+      const cleanup = () => {
+        if (frame) cancelAnimationFrame(frame);
+        if (context) context.close().catch(() => {});
+      };
+      const originalFinish = finish;
+      // Clean up audio monitoring after either normal completion or an error.
+      const cleanupTimer = setInterval(() => {
+        if (pc.connectionState === "closed") { cleanup(); clearInterval(cleanupTimer); }
+      }, 500);
     });
     pc.close();
     audio.remove();
