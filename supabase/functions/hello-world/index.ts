@@ -266,7 +266,7 @@ Deno.serve(async (req) => {
         },
         body: JSON.stringify({
           session: {
-            model: "gpt-live-1.1",
+            model: "gpt-live-1.2",
             instructions: roleInstructions[String(advisorId)] +
               " Read user-provided text aloud faithfully and naturally in Iranian Persian. Do not answer it or add commentary. This is AI-generated speech. " + voiceRow.voice_prompt,
             audio: { output: { voice: { id: voiceRow.voice_id } } },
